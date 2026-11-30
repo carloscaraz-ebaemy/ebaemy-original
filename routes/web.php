@@ -958,6 +958,18 @@ if ($hostname) {
             // Guías de novedades: ¿ya la vio este usuario? (FeatureTour.vue)
             Route::get('feature-tours/{key}', 'Tenant\FeatureTourController@show');
             Route::post('feature-tours/{key}', 'Tenant\FeatureTourController@store');
+            // Distribuir catálogo a tiendas hijas (PRO 9) — Tienda Virtual → Distribuir catálogo
+            Route::get('catalog-distribution', 'Tenant\CatalogDistributionController@index')->name('tenant.catalog_distribution.index');
+            Route::get('catalog-distribution/records', 'Tenant\CatalogDistributionController@records');
+            Route::get('catalog-distribution/search-items', 'Tenant\CatalogDistributionController@searchItems');
+            Route::post('catalog-distribution/targets', 'Tenant\CatalogDistributionController@store');
+            Route::put('catalog-distribution/targets/{id}', 'Tenant\CatalogDistributionController@update');
+            Route::delete('catalog-distribution/targets/{id}', 'Tenant\CatalogDistributionController@destroy');
+            Route::post('catalog-distribution/targets/{id}/test', 'Tenant\CatalogDistributionController@test');
+            Route::post('catalog-distribution/targets/{id}/resend-all', 'Tenant\CatalogDistributionController@resendAll');
+            Route::post('catalog-distribution/targets/{id}/send-one', 'Tenant\CatalogDistributionController@sendOne');
+            Route::get('catalog-distribution/targets/{id}/logs', 'Tenant\CatalogDistributionController@logs');
+            Route::get('catalog-distribution/targets/{id}/sales', 'Tenant\CatalogDistributionController@sales');
             Route::post('items/marketplace-toggle', 'Tenant\ItemController@marketplaceToggle');
             Route::post('items/saga-toggle',         'Tenant\ItemController@sagaToggle');
             Route::get('items/marketplace-stats',    'Tenant\ItemController@marketplaceStats');

@@ -38,6 +38,12 @@ class AppServiceProvider extends ServiceProvider
 		\App\Models\Tenant\Item::observe(\App\Observers\ItemPriceObserver::class);
 		// Auto-publica a Saga Falabella al crear/editar productos (Fase 4).
 		\App\Models\Tenant\Item::observe(\App\Observers\MarketplaceItemObserver::class);
+		// Distribuir catálogo a tiendas hijas (PRO 9): ítem, variantes e imágenes
+		\App\Models\Tenant\Item::observe(\App\Observers\CatalogDistributionObserver::class);
+		\App\Models\Tenant\ItemVariant::saved(fn ($v) => (new \App\Observers\CatalogDistributionObserver)->variantSaved($v));
+		\App\Models\Tenant\ItemVariant::deleted(fn ($v) => (new \App\Observers\CatalogDistributionObserver)->variantDeleted($v));
+		\App\Models\Tenant\ItemImage::saved(fn ($i) => (new \App\Observers\CatalogDistributionObserver)->imageSaved($i));
+		\App\Models\Tenant\ItemImage::deleted(fn ($i) => (new \App\Observers\CatalogDistributionObserver)->imageDeleted($i));
 
 		// Deja rastro en `audit_logs` de altas, bajas y cambios de permisos de
 		// usuario. Lo lee el módulo 6 del agente de seguridad; el agente no

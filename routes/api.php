@@ -5,6 +5,8 @@ use App\Http\Controllers\Tenant\ConfigurationImageController;
 $hostname = app(Hyn\Tenancy\Contracts\CurrentHostname::class);
 if ($hostname) {
     Route::domain($hostname->fqdn)->group(function () {
+        // Distribuir catálogo: aviso de venta de una tienda hija (token X-Catalog-Token del destino)
+        Route::post('catalog-distribution/sales', 'Tenant\Api\CatalogDistributionController@sales')->middleware('throttle:600,1');
         Route::post('login', 'Tenant\Api\MobileController@login');
 
         Route::middleware(['auth:api', 'locked.tenant'])->group(function () {
