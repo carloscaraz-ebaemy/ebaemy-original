@@ -39,9 +39,13 @@ class CatalogDistributionController extends Controller
             'url'   => 'required|url|max:255',
             'token' => 'required|string|min:20|max:200',
         ]);
+        $url = rtrim(trim($request->input('url')), '/');
+        if ($dup = CatalogDistributionTarget::where('url', $url)->first()) {
+            return response()->json(['success' => false, 'message' => "Esa tienda ya está registrada como «{$dup->name}». Edítala en lugar de crearla de nuevo."], 422);
+        }
         $t = CatalogDistributionTarget::create([
             'name'             => $request->input('name'),
-            'url'              => rtrim(trim($request->input('url')), '/'),
+            'url'              => $url,
             'token'            => trim($request->input('token')),
             'ip_override'      => trim((string) $request->input('ip_override')) ?: null,
             'is_active'        => true,
@@ -50,13 +54,7 @@ class CatalogDistributionController extends Controller
             'only_store_items' => $request->boolean('only_store_items', false),
             'stock_reserve'    => max(0, (float) $request->input('stock_reserve', 0)),
         ]);
-        $ping = (new CatalogDistributionService())->ping($t);
-        return response()->json([
-            'success' => true,
-            'message' => $ping['ok'] ? 'Destino guardado y conexión verificada.' : 'Destino guardado, pero la conexión falló: ' . $ping['message'],
-            'ping'    => $ping,
-            'data'    => $this->row($t),
-        ]);
+        return response()->json(['success' => true, 'message' => 'Destino guardado. Probando la conexión…', 'data' => $this->row($t)]);
     }
 
     public function update(Request $request, int $id)
@@ -118,15 +116,13 @@ class CatalogDistributionController extends Controller
         if ($onlyErrors) {
             $q->whereIn('id', CatalogDistributionLog::where('target_id', $t->id)->where('status', 'error')->pluck('item_id'));
         }
-        $n = 0;
-        $q->chunkById(300, function ($items) use ($uuid, $t, &$n) {
-            foreach ($items as $item) {
-                CatalogDistributionLog::markPending($t->id, $item->id);
-                DistributeCatalogItemJob::dispatch($uuid, (int) $t->id, (int) $item->id, false);
-                $n++;
-            }
-        });
-        return response()->json(['success' => true, 'message' => "{$n} producto(s) en cola para {$t->name}. Se envían en segundo plano."]);
+        $n = $q->count();
+        if ($n === 0) {
+            return response()->json(['success' => false, 'message' => $onlyErrors ? 'No hay productos con error.' : 'No hay productos activos para enviar.'], 422);
+        }
+        // Encolar producto por producto tarda con catálogos grandes: se hace en segundo plano.
+        \App\Jobs\Marketplace\DistributeCatalogAllJob::dispatch($uuid, (int) $t->id, $onlyErrors);
+        return response()->json(['success' => true, 'message' => "{$n} producto(s) se están poniendo en cola para {$t->name}. Mira el avance en «Ver envíos»."]);
     }
 
     /** Envía un solo producto ahora mismo (sin cola), útil para probar. */

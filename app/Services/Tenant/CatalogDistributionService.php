@@ -31,7 +31,7 @@ class CatalogDistributionService
     public function ping(CatalogDistributionTarget $target): array
     {
         try {
-            $r = $this->request($target)->post($target->baseUrl() . '/api/catalog-feed/ping', ['source' => $this->source()]);
+            $r = $this->request($target)->timeout(12)->post($target->baseUrl() . '/api/catalog-feed/ping', ['source' => $this->source()]);
             $j = $r->json() ?: [];
             return ['ok' => $r->successful() && !empty($j['ok']), 'status' => $r->status(), 'message' => $j['message'] ?? ($r->successful() ? 'Conexión correcta' : 'HTTP ' . $r->status()), 'data' => $j];
         } catch (\Throwable $e) {

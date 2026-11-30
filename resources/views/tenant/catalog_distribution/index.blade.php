@@ -77,7 +77,7 @@
             </div>
             <div class="card-footer py-2 text-right">
                 <button class="btn btn-light btn-sm" onclick="cd.closeForm()">Cancelar</button>
-                <button class="btn btn-primary btn-sm" onclick="cd.save()">Guardar y probar conexión</button>
+                <button class="btn btn-primary btn-sm" onclick="cd.save()">Guardar</button>
             </div>
         </div>
     </div>
@@ -98,16 +98,36 @@
 <script>
 (function () {
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
+    const root = document.getElementById('cdPage');
+    const inflight = new Set();
+    const setBusy = (on) => { root.querySelectorAll('button').forEach(b => { if (on) { if (!b.disabled) { b.dataset.wasEnabled = '1'; b.disabled = true; } } else if (b.dataset.wasEnabled) { b.disabled = false; delete b.dataset.wasEnabled; } }); root.style.cursor = on ? 'progress' : ''; };
     const api = async (url, method = 'GET', body = null) => {
-        const r = await fetch(url, {method, credentials: 'same-origin',
-            headers: {'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
-            body: body ? JSON.stringify(body) : null});
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.message || (j.errors ? Object.values(j.errors).flat().join(' ') : 'Error ' + r.status));
-        return j;
+        const key = method + ' ' + url;
+        if (method !== 'GET' && inflight.has(key)) throw new Error('Espera, la acción anterior todavía se está ejecutando.');
+        inflight.add(key); if (method !== 'GET') setBusy(true);
+        try {
+            const r = await fetch(url, {method, credentials: 'same-origin',
+                headers: {'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+                body: body ? JSON.stringify(body) : null});
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(j.message || (j.errors ? Object.values(j.errors).flat().join(' ') : 'Error ' + r.status));
+            return j;
+        } finally { inflight.delete(key); if (method !== 'GET') setBusy(false); }
+    };
+    // Avisos: una sola caja flotante, sin bloquear la página, sin repetir el mismo mensaje seguido
+    let toastBox = document.getElementById('cfToasts');
+    if (!toastBox) { toastBox = document.createElement('div'); toastBox.id = 'cfToasts'; toastBox.style.cssText = 'position:fixed;top:70px;right:16px;z-index:2000;display:flex;flex-direction:column;gap:6px;max-width:380px'; document.body.appendChild(toastBox); }
+    let lastToast = {msg: '', at: 0};
+    const notify = (msg, ok = true) => {
+        const now = Date.now();
+        if (msg === lastToast.msg && now - lastToast.at < 4000) return;
+        lastToast = {msg, at: now};
+        const el = document.createElement('div');
+        el.className = 'alert alert-' + (ok ? 'success' : 'danger') + ' py-2 px-3 mb-0 shadow-sm';
+        el.style.cssText = 'font-size:13px;cursor:pointer'; el.textContent = msg; el.onclick = () => el.remove();
+        toastBox.appendChild(el); setTimeout(() => el.remove(), ok ? 4000 : 8000);
     };
     const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    const notify = (msg, ok = true) => { try { window.$ && $.notify ? $.notify({message: msg}, {type: ok ? 'success' : 'danger'}) : alert(msg); } catch (e) { alert(msg); } };
     const badge = (s) => ({sent: 'success', error: 'danger', pending: 'warning'}[s] || 'secondary');
     const flag = (t, f, label) => `<label class="mr-3 mb-0"><input type="checkbox" ${t[f] ? 'checked' : ''} onchange="cd.toggle(${t.id}, '${f}', this.checked)"> ${label}</label>`;
 
@@ -168,7 +188,7 @@
             try {
                 if (id) { if (!body.token) delete body.token; await api('/catalog-distribution/targets/' + id, 'PUT', body); notify('Guardado'); await this.load(); this.closeForm(); return this.test(Number(id)); }
                 const r = await api('/catalog-distribution/targets', 'POST', body);
-                notify(r.message, r.ping && r.ping.ok); this.closeForm(); this.load();
+                notify(r.message); this.closeForm(); await this.load(); this.test(r.data.id);
             } catch (e) { notify(e.message, false); }
         },
         async toggle(id, f, v) { try { await api('/catalog-distribution/targets/' + id, 'PUT', {[f]: v}); this.load(); } catch (e) { notify(e.message, false); this.load(); } },
