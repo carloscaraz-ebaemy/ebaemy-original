@@ -182,6 +182,8 @@ class CatalogDistributionService
             'sale_affectation_igv_type_id' => $item->sale_affectation_igv_type_id ?: '10',
             'purchase_affectation_igv_type_id' => $item->purchase_affectation_igv_type_id ?: '10',
             'category'    => optional($item->category)->name,
+            'category_path' => $this->categoryPath($item->category),   // [Principal, Subcategoría]
+            'category_meta' => $this->categoryMeta($item->category),
             'brand'       => optional($item->brand)->name,
             'active'      => (bool) $item->active,
             'apply_store' => (bool) $item->apply_store,
@@ -250,6 +252,30 @@ class CatalogDistributionService
             'options'  => $options,
             'variants' => $variants,
         ];
+    }
+
+    /** Nombres desde la categoría principal hasta la del producto (máximo 3 niveles). */
+    protected function categoryPath($category): array
+    {
+        $chain = [];
+        $guard = 0;
+        while ($category && $guard++ < 3) {
+            array_unshift($chain, (string) $category->name);
+            $category = (isset($category->parent_id) && $category->parent_id) ? $category->parent : null;
+        }
+        return $chain;
+    }
+
+    /** Orden y visibilidad de cada nivel, en el mismo orden que categoryPath(). */
+    protected function categoryMeta($category): array
+    {
+        $chain = [];
+        $guard = 0;
+        while ($category && $guard++ < 3) {
+            array_unshift($chain, ['sort_order' => (int) ($category->sort_order ?? 0), 'visible' => (bool) ($category->visible_ecommerce ?? true)]);
+            $category = (isset($category->parent_id) && $category->parent_id) ? $category->parent : null;
+        }
+        return $chain;
     }
 
     /** URL pública absoluta de una imagen de producto, o null si no hay. */
