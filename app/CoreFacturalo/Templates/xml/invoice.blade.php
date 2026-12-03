@@ -180,7 +180,9 @@
             <cbc:Amount currencyID="PEN">{{ $detraction->amount }}</cbc:Amount>
         </cac:PaymentTerms>
     @endif
-    @if($document->payment_condition_id === '01')
+    {{-- Sin condición (NV de Pedidos antiguas) = Contado: SUNAT exige
+         FormaPago en toda factura; sin ella rechaza con 3244. --}}
+    @if($document->payment_condition_id === '01' || $document->payment_condition_id === null || $document->payment_condition_id === '')
     <cac:PaymentTerms>
         <cbc:ID>FormaPago</cbc:ID>
         <cbc:PaymentMeansID>Contado</cbc:PaymentMeansID>

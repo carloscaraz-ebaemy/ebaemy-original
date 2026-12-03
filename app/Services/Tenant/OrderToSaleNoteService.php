@@ -141,6 +141,10 @@ class OrderToSaleNoteService
                 $saleNote->currency_type_id = 'PEN';
                 $saleNote->exchange_rate_sale = 1;
                 $saleNote->total = $order->total;
+                // Contado. Sin esto la NV quedaba sin condición de pago y la
+                // factura que sale de ella iba sin FormaPago → SUNAT 3244
+                // (F0F1-46 de alasitas, 2026-12-03).
+                $saleNote->payment_condition_id = '01';
                 $saleNote->state_type_id = '01'; // valid
                 $saleNote->order_id = $order->id;
                 $saleNote->payment_method_type_id = $this->resolvePaymentMethod($order);

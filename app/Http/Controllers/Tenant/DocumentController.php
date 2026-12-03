@@ -785,17 +785,52 @@ class DocumentController extends Controller
             ];
         }
 
+    /**
+     * Al facturar una NV, sus pagos pasan al comprobante (migrateSaleNotePayments)
+     * y la NV queda vacía. Si SUNAT rechaza ese comprobante y se emite otro
+     * desde la misma NV, el nuevo salía SIN pagos (venta ya cobrada que
+     * aparecía como pendiente; F0F1-44 → F0F1-46 de alasitas, 2026-12-03).
+     * Aquí los pagos del rechazado pasan al nuevo, si este no trae los suyos.
+     */
+    private function rescatarPagosDeRechazados(SaleNote $sn, Document $document): void
+    {
+        if ($document->payments()->exists()) {
+            return;
+        }
+
+        $rechazados = Document::where('sale_note_id', $sn->id)
+            ->where('id', '!=', $document->id)
+            ->where('state_type_id', '09')
+            ->pluck('id');
+
+        if ($rechazados->isEmpty()) {
+            return;
+        }
+
+        DocumentPayment::whereIn('document_id', $rechazados)
+            ->update(['document_id' => $document->id]);
+    }
+
     private function associateSaleNoteToDocument(Request $request, int $documentId)
     {
         $document = Document::find($documentId);
 
         if ($request->sale_note_id) {
             $sn = SaleNote::find($request->sale_note_id);
-            // Only link if not already assigned to a different document
-            if ($sn && (!$sn->document_id || $sn->document_id == $documentId)) {
+            // Solo se enlaza si la NV no tiene otro comprobante... salvo que
+            // ese otro lo haya RECHAZADO SUNAT: un rechazado no existe, y la
+            // venta se vuelve a facturar con un comprobante nuevo.
+            $previo = ($sn && $sn->document_id && $sn->document_id != $documentId)
+                ? Document::find($sn->document_id)
+                : null;
+            $previoRechazado = $previo && (string) $previo->state_type_id === '09';
+            if ($sn && (!$sn->document_id || $sn->document_id == $documentId || $previoRechazado)) {
                 $sn->document_id = $documentId;
                 $sn->save();
-                if ($document) $this->migrateSaleNotePayments($sn, $document);
+                if ($document) {
+                    $this->migrateSaleNotePayments($sn, $document);
+                    $this->rescatarPagosDeRechazados($sn, $document);
+                }
             }
         }
 
