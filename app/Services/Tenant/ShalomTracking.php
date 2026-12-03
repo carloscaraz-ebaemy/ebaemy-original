@@ -179,6 +179,8 @@ class ShalomTracking
         $ce = self::conPrecio($s, $ce, $search, $estado);
         $s->forceFill(['carrier_status' => $estado, 'carrier_events' => $ce, 'carrier_checked_at' => now()])->saveQuietly();
 
+        self::syncShipmentStatus($s, $estado, $events);
+
         if ($estado === 'destino') {
             if (ShalomGuideChanges::pendingDestino($s)) {
                 self::notifyStorePending($s);   // al cliente no: su oficina va a cambiar
@@ -188,6 +190,98 @@ class ShalomTracking
         }
 
         return true;
+    }
+
+    /**
+     * Lo que Shalom confirma mueve el envío, igual que si la tienda lo
+     * marcara a mano (2026-12-03: la tienda entregó el paquete y no cambió el
+     * estado; Shalom ya lo tenía en destino y el panel seguía «confirmado»).
+     *
+     *   · Shalom lo recibió (origen o después)  → «Entregado a agencia», sent_at
+     *     con la hora de recepción, y el pedido pasa a despachado.
+     *   · Shalom lo entregó                      → «Entregado», y el pedido entregado.
+     *
+     * Solo avanza: nunca retrocede un estado que la tienda ya puso, no toca
+     * anulados y deja bitácora y WhatsApp como el cambio manual.
+     *
+     * @param array<int,array{key:string, at:?string}> $events
+     */
+    private static function syncShipmentStatus(ShippingRequest $s, ?string $estado, array $events): void
+    {
+        if (!$estado || $estado === 'registrado' || $s->is_cancelled || $s->delivery_type !== ShippingRequest::DELIVERY_AGENCIA) {
+            return;
+        }
+        $fecha = fn (string $k) => collect($events)->firstWhere('key', $k)['at'] ?? null;
+        $parse = function (?string $v) {
+            try {
+                return $v ? Carbon::parse($v) : now();
+            } catch (\Throwable $e) {
+                return now();
+            }
+        };
+
+        $old = $s->status;
+        $update = [];
+        if ($estado === 'entregado') {
+            if ($old === ShippingRequest::STATUS_ENTREGADO) {
+                return;
+            }
+            $update = ['status' => ShippingRequest::STATUS_ENTREGADO, 'picked_up_at' => $s->picked_up_at ?? $parse($fecha('entregado'))];
+            if (!$s->sent_at) {
+                $update['sent_at'] = $parse($fecha('origen'));
+            }
+            $accion = \App\Models\Tenant\ShippingAuditLog::ACTION_DELIVER;
+            $nota = 'Shalom confirmó la entrega al cliente (seguimiento automático).';
+        } else {
+            // Ya salió según la tienda (en agencia, en ruta, entregado): se respeta.
+            $salio = [ShippingRequest::STATUS_DESPACHADO, ShippingRequest::STATUS_EN_AGENCIA, ShippingRequest::STATUS_EN_RUTA,
+                      ShippingRequest::STATUS_ENTREGADO, 'enviado'];
+            if (in_array($old, $salio, true)) {
+                return;
+            }
+            $update = ['status' => ShippingRequest::STATUS_EN_AGENCIA, 'sent_at' => $s->sent_at ?? $parse($fecha('origen'))];
+            $accion = \App\Models\Tenant\ShippingAuditLog::ACTION_DISPATCH;
+            $nota = 'Shalom recibió el paquete en la agencia (seguimiento automático).';
+        }
+
+        try {
+            $s->forceFill($update)->save();
+            \App\Models\Tenant\ShippingAuditLog::log($accion, $s->id, 'status', $old, $s->status, $nota, $s->print_batch_id);
+            app(OrderShipmentLinker::class)->syncOrderFromShipment($s);
+        } catch (\Throwable $e) {
+            Log::warning('[shalom] no se pudo mover el estado del envío desde el seguimiento', ['shipment' => $s->id, 'error' => $e->getMessage()]);
+
+            return;
+        }
+
+        // Al llegar a destino ya avisa notifyArrived(); el aviso de estado solo
+        // va cuando Shalom recibió el paquete o lo entregó.
+        if ($estado !== 'destino' && $estado !== 'reparto') {
+            self::notifyStatus($s);
+        }
+    }
+
+    /** WhatsApp del cambio de estado, el mismo que manda el panel al cambiarlo a mano. */
+    private static function notifyStatus(ShippingRequest $s): void
+    {
+        try {
+            $body = ShippingRequest::statusWhatsappMessage($s->status, $s->delivery_type);
+            $digits = preg_replace('/\D/', '', (string) $s->phone);
+            if (strlen($digits) === 9) {
+                $digits = '51' . $digits;
+            }
+            if (!$body || strlen($digits) < 11) {
+                return;
+            }
+            $fqdn = optional(app(\Hyn\Tenancy\Environment::class)->hostname())->fqdn;
+            $name = \Illuminate\Support\Str::of((string) $s->full_name)->before(' ');
+            $msg = "Hola {$name} 👋\n\n{$body}\n\nCódigo: *{$s->shipment_code}*"
+                . ($s->tracking_number ? "\n📄 Guía Shalom: {$s->tracking_number} · {$s->tracking_code}" : '')
+                . ($fqdn ? "\n🔎 Seguimiento:\nhttps://{$fqdn}/envio/seguimiento?code={$s->shipment_code}" : '');
+            dispatch(\App\Jobs\SendWhatsAppMessage::text($digits, $msg));
+        } catch (\Throwable $e) {
+            Log::info('[shalom] WhatsApp de estado no enviado: ' . $e->getMessage());
+        }
     }
 
     /** La cuenta Shalom Pro de la tienda actual, si la tiene conectada. */
