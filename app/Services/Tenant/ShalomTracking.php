@@ -206,7 +206,7 @@ class ShalomTracking
      *
      * @param array<int,array{key:string, at:?string}> $events
      */
-    private static function syncShipmentStatus(ShippingRequest $s, ?string $estado, array $events): void
+    public static function syncShipmentStatus(ShippingRequest $s, ?string $estado, array $events, bool $notify = true): void
     {
         if (!$estado || $estado === 'registrado' || $s->is_cancelled || $s->delivery_type !== ShippingRequest::DELIVERY_AGENCIA) {
             return;
@@ -256,7 +256,7 @@ class ShalomTracking
 
         // Al llegar a destino ya avisa notifyArrived(); el aviso de estado solo
         // va cuando Shalom recibió el paquete o lo entregó.
-        if ($estado !== 'destino' && $estado !== 'reparto') {
+        if ($notify && $estado !== 'destino' && $estado !== 'reparto') {
             self::notifyStatus($s);
         }
     }
