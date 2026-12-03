@@ -1090,8 +1090,28 @@
         public function getTransformPayments()
         {
             $payments = $this->payments()->get();
-            return $payments->transform(function ($row, $key) {
+
+            // Cobros del pedido (tabla «Cobros»): ahí está el DESTINO (caja o
+            // cuenta) que el operador eligió. La NV creada desde Pedidos copia
+            // método, referencia y monto pero no tiene destino propio, y al
+            // emitir boleta/factura la columna «Destino» salía vacía y había
+            // que volver a llenarla en una venta ya cobrada.
+            $cobros = $this->order_id
+                ? \App\Models\Tenant\OrderPayment::where('order_id', $this->order_id)->get()
+                : collect();
+
+            return $payments->transform(function ($row, $key) use (&$cobros) {
                 /** @var SaleNotePayment $row */
+                $destino = ($row->global_payment) ? ($row->global_payment->type_record == 'cash' ? 'cash' : $row->global_payment->destination_id) : null;
+                if ($destino === null && $cobros->isNotEmpty()) {
+                    $i = $cobros->search(fn ($c) => (string) $c->payment_method_type_id === (string) $row->payment_method_type_id
+                        && abs((float) $c->payment - (float) $row->payment) < 0.005
+                        && (string) $c->reference === (string) $row->reference);
+                    if ($i !== false) {
+                        $destino = $cobros[$i]->payment_destination_id ?: null;
+                        $cobros->forget($i);
+                    }
+                }
                 return [
                     'id' => $row->id,
                     'sale_note_id' => $row->sale_note_id,
@@ -1102,7 +1122,7 @@
                     'reference' => $row->reference,
                     'payment' => $row->payment,
                     'payment_method_type' => $row->payment_method_type,
-                    'payment_destination_id' => ($row->global_payment) ? ($row->global_payment->type_record == 'cash' ? 'cash' : $row->global_payment->destination_id) : null,
+                    'payment_destination_id' => $destino,
                     'payment_filename' => ($row->payment_file) ? $row->payment_file->filename : null,
                 ];
             });
