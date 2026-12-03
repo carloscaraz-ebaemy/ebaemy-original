@@ -326,9 +326,7 @@
                 @endforeach
             </div>
 
-            <div class="mp-pag">
-                {{ $listings->links('pagination::bootstrap-4') }}
-            </div>
+            @include('marketplace.partials.load-more', ['listings' => $listings])
         @endif
     </div>
 </div>
