@@ -376,25 +376,29 @@ class OrderToSaleNoteService
 
     protected function copyPaymentsToSaleNote(Order $order, SaleNote $saleNote): void
     {
-        $orderPayments = $order->payments()->get();
+        // Los DOS libros: order_payments y shipping_payments (el panel «Cobros»
+        // de Pedidos escribe en el segundo). Antes solo se leía el primero y un
+        // pedido cobrado desde «Cobros» caía al pago genérico de abajo, sin
+        // código de operación ni destino (pedido 576 de alasitas, 2026-12-03).
+        $cobros = $order->cobrosParaComprobante();
 
-        if ($orderPayments->isNotEmpty()) {
-            foreach ($orderPayments as $op) {
+        if ($cobros->isNotEmpty()) {
+            foreach ($cobros as $op) {
                 \App\Models\Tenant\SaleNotePayment::create([
                     'sale_note_id'           => $saleNote->id,
-                    'date_of_payment'        => $op->date_of_payment,
-                    'payment_method_type_id' => $op->payment_method_type_id,
-                    'has_card'               => (bool) $op->has_card,
-                    'card_brand_id'          => $op->card_brand_id,
-                    'reference'              => $op->reference,
-                    'change'                 => $op->change,
-                    'payment'                => $op->payment,
+                    'date_of_payment'        => $op['date_of_payment'] ?: now()->toDateString(),
+                    'payment_method_type_id' => $op['payment_method_type_id'],
+                    'has_card'               => $op['has_card'],
+                    'card_brand_id'          => $op['card_brand_id'],
+                    'reference'              => $op['reference'],
+                    'change'                 => $op['change'],
+                    'payment'                => $op['payment'],
                 ]);
             }
-            Log::channel('payments')->info('SaleNote payments from OrderPayments', [
+            Log::channel('payments')->info('SaleNote payments from order cobros', [
                 'order_id'     => $order->id,
                 'sale_note_id' => $saleNote->id,
-                'count'        => $orderPayments->count(),
+                'count'        => $cobros->count(),
             ]);
             return;
         }

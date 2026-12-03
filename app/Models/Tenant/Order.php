@@ -209,6 +209,55 @@
             return $this->hasMany(ShippingRequest::class, 'order_id');
         }
 
+        /**
+         * Los cobros del pedido en los DOS libros (ver feedback_dos_libros_de_pago):
+         * `order_payments` y `shipping_payments` (este es el que escribe el panel
+         * «Cobros» de Pedidos). Normalizados para la nota de venta y el
+         * comprobante: método, monto, código de operación, destino y fecha.
+         * Los cobros rechazados en la verificación no cuentan.
+         *
+         * @return \Illuminate\Support\Collection<int, array{payment_method_type_id:string, payment:float, reference:?string, payment_destination_id:?string, date_of_payment:?string, has_card:bool, card_brand_id:mixed, change:mixed}>
+         */
+        public function cobrosParaComprobante(): \Illuminate\Support\Collection
+        {
+            $cobros = collect();
+
+            foreach (OrderPayment::where('order_id', $this->id)->get() as $p) {
+                $cobros->push([
+                    'payment_method_type_id' => (string) $p->payment_method_type_id,
+                    'payment'                => (float) $p->payment,
+                    'reference'              => $p->reference ?: null,
+                    'payment_destination_id' => $p->payment_destination_id ? (string) $p->payment_destination_id : null,
+                    'date_of_payment'        => optional($p->date_of_payment)->format('Y-m-d'),
+                    'has_card'               => (bool) $p->has_card,
+                    'card_brand_id'          => $p->card_brand_id,
+                    'change'                 => $p->change,
+                ]);
+            }
+
+            $envios = ShippingRequest::where('order_id', $this->id)->pluck('id');
+            if ($envios->isNotEmpty()) {
+                $filas = ShippingPayment::whereIn('shipment_id', $envios)
+                    ->where(fn ($q) => $q->whereNull('verification_status')->orWhere('verification_status', '!=', 'rejected'))
+                    ->orderBy('id')
+                    ->get();
+                foreach ($filas as $p) {
+                    $cobros->push([
+                        'payment_method_type_id' => (string) ($p->payment_method_type_id ?: '01'),
+                        'payment'                => (float) $p->amount,
+                        'reference'              => $p->payment_code ?: null,
+                        'payment_destination_id' => $p->payment_destination_id ? (string) $p->payment_destination_id : null,
+                        'date_of_payment'        => $p->paid_at ? \Carbon\Carbon::parse($p->paid_at)->format('Y-m-d') : null,
+                        'has_card'               => false,
+                        'card_brand_id'          => null,
+                        'change'                 => null,
+                    ]);
+                }
+            }
+
+            return $cobros;
+        }
+
         public function sale_note()
         {
             return $this->hasOne(SaleNote::class);

@@ -1096,19 +1096,22 @@
             // método, referencia y monto pero no tiene destino propio, y al
             // emitir boleta/factura la columna «Destino» salía vacía y había
             // que volver a llenarla en una venta ya cobrada.
-            $cobros = $this->order_id
-                ? \App\Models\Tenant\OrderPayment::where('order_id', $this->order_id)->get()
-                : collect();
+            $pedido = $this->order_id ? \App\Models\Tenant\Order::find($this->order_id) : null;
+            $cobros = $pedido ? $pedido->cobrosParaComprobante()->values() : collect();
 
             return $payments->transform(function ($row, $key) use (&$cobros) {
                 /** @var SaleNotePayment $row */
                 $destino = ($row->global_payment) ? ($row->global_payment->type_record == 'cash' ? 'cash' : $row->global_payment->destination_id) : null;
                 if ($destino === null && $cobros->isNotEmpty()) {
-                    $i = $cobros->search(fn ($c) => (string) $c->payment_method_type_id === (string) $row->payment_method_type_id
-                        && abs((float) $c->payment - (float) $row->payment) < 0.005
-                        && (string) $c->reference === (string) $row->reference);
+                    // Mismo método y monto; el código de operación desempata.
+                    $i = $cobros->search(fn ($c) => $c['payment_method_type_id'] === (string) $row->payment_method_type_id
+                        && abs($c['payment'] - (float) $row->payment) < 0.005
+                        && (string) $c['reference'] === (string) $row->reference);
+                    if ($i === false) {
+                        $i = $cobros->search(fn ($c) => abs($c['payment'] - (float) $row->payment) < 0.005);
+                    }
                     if ($i !== false) {
-                        $destino = $cobros[$i]->payment_destination_id ?: null;
+                        $destino = $cobros[$i]['payment_destination_id'];
                         $cobros->forget($i);
                     }
                 }
