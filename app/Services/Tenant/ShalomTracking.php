@@ -122,7 +122,7 @@ class ShalomTracking
         try {
             $r = $this->api->track($s->tracking_number, $s->tracking_code);
         } catch (\Throwable $e) {
-            $s->forceFill(['carrier_checked_at' => now()])->saveQuietly();
+            self::trackFailed($s, $e->getMessage());
 
             return false;
         }
@@ -130,8 +130,9 @@ class ShalomTracking
         $st = $r['statuses']['data'] ?? [];
         $search = $r['search']['data'] ?? [];
         if (!$st && !$search) {
-            // Respuesta vacía: no se pisa lo que ya se sabía.
-            $s->forceFill(['carrier_checked_at' => now()])->saveQuietly();
+            // Respuesta vacía: no se pisa lo que ya se sabía. No es falla del
+            // API: Shalom todavía no conoce la guía (o no la encontró).
+            $s->forceFill(['carrier_checked_at' => now(), 'carrier_events' => self::sinFalla($s->carrier_events ?? [])])->saveQuietly();
 
             return false;
         }
@@ -165,7 +166,7 @@ class ShalomTracking
             }
         }
 
-        $ce = array_merge($s->carrier_events ?? [], [
+        $ce = array_merge(self::sinFalla($s->carrier_events ?? []), [
             'events'  => $events,
             'delay'   => !empty($st['demora']),
             'origin'  => $search['origen']['nombre'] ?? (($s->carrier_events ?? [])['origin'] ?? null),
@@ -187,6 +188,71 @@ class ShalomTracking
         }
 
         return true;
+    }
+
+    /** Horas seguidas sin respuesta del API a partir de las cuales el panel avisa. */
+    public const TRACK_DOWN_HOURS = 3;
+
+    /**
+     * El API no respondió (2026-12-03: `api.shalom-api.lat` devolvía 500
+     * «page.goto: net::ERR_FAILED» para toda guía que no tuviera en caché,
+     * durante horas, y nadie se enteraba porque aquí se tragaba el error).
+     * Se guarda en el envío desde cuándo falla y el último mensaje, y se
+     * escribe en el log la primera vez y luego cada 6 h por guía.
+     */
+    private static function trackFailed(ShippingRequest $s, string $msg): void
+    {
+        $ce = $s->carrier_events ?? [];
+        $msg = mb_substr(trim(preg_replace('/\s+/', ' ', $msg)), 0, 200);
+        $primera = empty($ce['track_fail_since']);
+        $ce['track_fail_since'] = $ce['track_fail_since'] ?? now()->toDateTimeString();
+        $ce['track_error'] = $msg;
+        $ce['track_error_at'] = now()->toDateTimeString();
+        $ultimoLog = !empty($ce['track_logged_at']) ? Carbon::parse($ce['track_logged_at']) : null;
+        if ($primera || !$ultimoLog || $ultimoLog->lt(now()->subHours(6))) {
+            $ce['track_logged_at'] = now()->toDateTimeString();
+            Log::warning('[shalom] seguimiento sin respuesta', [
+                'shipment' => $s->id, 'guia' => $s->tracking_number, 'codigo' => $s->tracking_code,
+                'desde' => $ce['track_fail_since'], 'error' => $msg,
+            ]);
+        }
+        $s->forceFill(['carrier_checked_at' => now(), 'carrier_events' => $ce])->saveQuietly();
+    }
+
+    /** El API respondió: se borra el rastro de la falla. */
+    private static function sinFalla(array $ce): array
+    {
+        if (!empty($ce['track_fail_since'])) {
+            Log::info('[shalom] seguimiento volvió a responder', ['desde' => $ce['track_fail_since'], 'ose_id' => $ce['ose_id'] ?? null]);
+        }
+        unset($ce['track_fail_since'], $ce['track_error'], $ce['track_error_at'], $ce['track_logged_at']);
+
+        return $ce;
+    }
+
+    /**
+     * ¿El seguimiento de esta guía lleva horas sin responder? Devuelve desde
+     * cuándo y el último error, o null. Solo cuenta mientras no se sabe nada
+     * de Shalom: con un hito ya leído, una falla puntual no cambia lo que ve
+     * el cliente.
+     *
+     * @return array{since:string, error:?string, hours:int}|null
+     */
+    public static function trackingDown(ShippingRequest $s): ?array
+    {
+        $ce = $s->carrier_events ?? [];
+        if (empty($ce['track_fail_since']) || $s->is_cancelled) {
+            return null;
+        }
+        if (!in_array($s->carrier_status, [null, '', 'registrado'], true)) {
+            return null;
+        }
+        $desde = Carbon::parse($ce['track_fail_since']);
+        if ($desde->gt(now()->subHours(self::TRACK_DOWN_HOURS))) {
+            return null;
+        }
+
+        return ['since' => $desde->format('Y-m-d H:i'), 'error' => $ce['track_error'] ?? null, 'hours' => (int) $desde->diffInHours(now())];
     }
 
     /**
@@ -423,6 +489,10 @@ class ShalomTracking
             return false;
         }
         if (!in_array($s->carrier_status, [null, '', 'registrado'], true) || $s->is_cancelled) {
+            return false;
+        }
+        // Sin respuesta del API no se sabe si se entregó: el aviso es otro.
+        if (self::trackingDown($s)) {
             return false;
         }
         $desde = Carbon::parse($ce['created_at']);

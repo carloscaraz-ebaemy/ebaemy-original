@@ -1122,6 +1122,18 @@
                                 >
                                     ⚠ Guía Shalom sin entregar
                                 </div>
+                                <!-- El API de seguimiento de Shalom lleva horas sin responder:
+                                     el cliente sigue viendo «preparando» hasta que la tienda
+                                     marque el despacho a mano. -->
+                                <div
+                                    v-if="row.shipment && row.shipment.shalom && row.shipment.shalom.tracking_down"
+                                    class="ord-st-dest"
+                                    style="color:#b91c1c;font-weight:600"
+                                    :title="'Shalom no responde el seguimiento de esta guía desde hace ' + row.shipment.shalom.tracking_down.hours
+                                        + ' h. Si ya entregaste el paquete, cambia el estado del envío a «Entregado a agencia» para que el cliente vea que salió.'"
+                                >
+                                    ⚠ Seguimiento Shalom sin respuesta
+                                </div>
                                 <!-- Cambio de oficina que Shalom permite recién al llegar. -->
                                 <div
                                     v-if="row.shipment && row.shipment.shalom && row.shipment.shalom.pending_destino"

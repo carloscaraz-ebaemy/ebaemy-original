@@ -25,6 +25,12 @@
                     <a class="shg-pend-x" @click="cancelarSolicitud">Cancelar solicitud</a>
                 </template>
             </div>
+            <p v-if="sh.tracking_down" class="shg-warn">
+                Shalom no responde el seguimiento de esta guía desde hace <b>{{ sh.tracking_down.hours }} h</b>
+                (desde el {{ sh.tracking_down.since }}). La guía existe y el rótulo vale; solo no podemos leer su estado.
+                Si ya entregaste el paquete, cambia el estado del envío a <b>Entregado a agencia</b> para que el cliente vea que salió.
+                Cuando Shalom vuelva a responder, el seguimiento se completa solo.
+            </p>
             <div class="shg-card">
                 <div class="shg-card__n">{{ tracking || "Número en camino…" }}<span v-if="sh.code"> · {{ sh.code }}</span></div>
                 <div class="shg-card__grid">

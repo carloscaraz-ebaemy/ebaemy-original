@@ -25,6 +25,7 @@ class ShalomSyncTracking extends Command
     public function handle(Environment $tenancy, ShalomTracking $tracking): int
     {
         $total = 0;
+        $fallas = 0;
         foreach (Website::all() as $website) {
             try {
                 $tenancy->tenant($website);
@@ -44,6 +45,9 @@ class ShalomSyncTracking extends Command
                 foreach ($guias as $s) {
                     try {
                         $tracking->refresh($s);
+                        if (!empty(($s->carrier_events ?? [])['track_error_at'])) {
+                            $fallas++;
+                        }
                         $tracking->watch($s);     // reintenta la suscripción si falló
                     } catch (\Throwable $e) {
                         $this->warn("{$website->uuid} #{$s->id}: " . $e->getMessage());
@@ -58,7 +62,7 @@ class ShalomSyncTracking extends Command
             }
         }
 
-        $this->info("Guías consultadas: {$total}");
+        $this->info("Guías consultadas: {$total}" . ($fallas ? ", sin respuesta del API: {$fallas}" : ''));
 
         return self::SUCCESS;
     }

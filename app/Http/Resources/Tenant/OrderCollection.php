@@ -838,6 +838,9 @@ class OrderCollection extends ResourceCollection
                 : null,
             'store_phone'   => $tienda['phone'],
             'not_delivered' => \App\Services\Tenant\ShalomTracking::notDelivered($s),
+            // El API de seguimiento lleva horas sin responder: el estado de
+            // Shalom no se puede leer y hay que marcar la entrega a mano.
+            'tracking_down' => \App\Services\Tenant\ShalomTracking::trackingDown($s),
             // Cotizado al crear la guía y lo que cobró Shalom al medir el paquete.
             'price'         => \App\Services\Tenant\ShalomTracking::price($s),
             // Cambio de oficina que espera a que el paquete llegue (ready = ya llegó).
