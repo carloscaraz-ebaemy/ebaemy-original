@@ -294,10 +294,22 @@ class ShalomApi
         return $res->json() ?? [];
     }
 
-    /** POST /track — búsqueda y estados de una guía (espejo de Shalom). */
-    public function track(string $orderNumber, string $orderCode): array
+    /**
+     * POST /track — búsqueda y estados de una guía (espejo de Shalom).
+     *
+     * Con `instanceId` (cuenta Shalom Pro de la tienda) la consulta va por
+     * Shalom Pro, con detalle completo. Sin él, el API raspa el rastreo
+     * público de shalom.com.pe, que desde 2026-12-03 exige reCAPTCHA y
+     * responde 503 para toda guía que el API no tenga en caché.
+     */
+    public function track(string $orderNumber, string $orderCode, ?string $instanceId = null): array
     {
-        return $this->send('post', '/track', ['orderNumber' => $orderNumber, 'orderCode' => $orderCode], null, 25);
+        $data = ['orderNumber' => $orderNumber, 'orderCode' => $orderCode];
+        if ($instanceId) {
+            $data['instanceId'] = $instanceId;
+        }
+
+        return $this->send('post', '/track', $data, null, $instanceId ? 60 : 25);
     }
 
     private function get(string $path, array $query, ?string $key, int $timeout): array

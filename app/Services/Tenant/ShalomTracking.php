@@ -120,7 +120,7 @@ class ShalomTracking
         }
 
         try {
-            $r = $this->api->track($s->tracking_number, $s->tracking_code);
+            $r = $this->api->track($s->tracking_number, $s->tracking_code, self::instanceId());
         } catch (\Throwable $e) {
             self::trackFailed($s, $e->getMessage());
 
@@ -138,9 +138,13 @@ class ShalomTracking
         }
 
         $events = [];
+        $last = null;
         foreach (array_keys(self::STEPS) as $k) {
             $fecha = $st[$k]['fecha'] ?? null;
-            if ($k === 'reparto' && !$fecha) {
+            // Shalom Pro a veces marca el hito cumplido sin fecha
+            // («destino»: completo=true, fecha=null, mensaje «En destino»).
+            $cumplido = (bool) $fecha || !empty($st[$k]['completo']);
+            if ($k === 'reparto' && !$cumplido) {
                 continue;      // solo existe si la guía lleva reparto
             }
             try {
@@ -148,13 +152,9 @@ class ShalomTracking
             } catch (\Throwable $e) {
                 $at = null;    // formato de fecha inesperado: el hito sin fecha
             }
-            $events[] = ['key' => $k, 'at' => $at];
-        }
-
-        $last = null;
-        foreach ($events as $e) {
-            if ($e['at']) {
-                $last = $e['key'];
+            $events[] = ['key' => $k, 'at' => $at, 'done' => $cumplido];
+            if ($cumplido) {
+                $last = $k;
             }
         }
         // Tras cambiar la oficina, el «llegó» de la anterior no cuenta.
@@ -188,6 +188,18 @@ class ShalomTracking
         }
 
         return true;
+    }
+
+    /** La cuenta Shalom Pro de la tienda actual, si la tiene conectada. */
+    private static function instanceId(): ?string
+    {
+        try {
+            $st = \App\Models\Tenant\ShippingSetting::currentOrNull();
+
+            return $st && !empty($st->shalom_instance_id) ? (string) $st->shalom_instance_id : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /** Horas seguidas sin respuesta del API a partir de las cuales el panel avisa. */
