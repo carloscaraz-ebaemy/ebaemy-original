@@ -249,6 +249,11 @@ class OrderToSaleNoteService
                     $saleNote->total_value = round($totalValue, 2);
                     $saleNote->total_taxes = round($totalIgv, 2);
                 }
+                // `subtotal` = total con impuestos antes de cargos (convención
+                // del ERP). Se quedaba en 0 y, al convertir la NV en factura,
+                // el XML salía con TaxInclusiveAmount 0.00 → SUNAT 3280
+                // (F0F1-44 de alasitas, 2026-11-25).
+                $saleNote->subtotal = round((float) $saleNote->total, 2);
                 $saleNote->save();
 
                 // Copiar los OrderPayments registrados (método, banco, fecha, referencia)
