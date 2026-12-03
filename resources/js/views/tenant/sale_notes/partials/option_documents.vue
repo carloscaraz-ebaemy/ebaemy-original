@@ -154,6 +154,15 @@
                     </table>
                 </div>
                 <div class="col-lg-12" v-show="document.payment_condition_id != '02'">
+                    <!-- Venta ya cobrada cuyo comprobante anterior rechazó SUNAT:
+                         el pago sigue registrado y pasa solo a este comprobante. -->
+                    <div v-if="pagosYaRegistrados.length && !document.payments.length" class="pagos-ya-registrados">
+                        <strong>✓ Esta venta ya está pagada.</strong>
+                        <span v-for="(p, i) in pagosYaRegistrados" :key="'pyr' + i">
+                            {{ p.metodo || 'Pago' }} · S/ {{ Number(p.monto).toFixed(2) }}<template v-if="p.fecha"> · {{ p.fecha }}</template><template v-if="p.referencia"> · {{ p.referencia }}</template>
+                        </span>
+                        <small>El pago pasa solo a este comprobante. No hace falta volver a ingresarlo.</small>
+                    </div>
                     <table>
                         <thead>
                             <tr width="100%">
@@ -322,6 +331,11 @@
 
            // console.log(moment().format('YYYY-MM-DD'))
         },
+        computed: {
+            pagosYaRegistrados() {
+                return (this.form && Array.isArray(this.form.pagos_de_rechazado)) ? this.form.pagos_de_rechazado : [];
+            },
+        },
         methods: {
             changeDatePaymentCondition(index)
             {
@@ -335,7 +349,7 @@
                 this.document.payments = [];
                 if(this.document.payment_condition_id === '01') {
                     this.document.payments = this.form.sale_note.payments;
-                    if(this.document.payments === undefined || this.document.payments.length < 1) {
+                    if((this.document.payments === undefined || this.document.payments.length < 1) && !this.pagosYaRegistrados.length) {
                         this.clickAddPayment();
                     }
                 }
@@ -790,3 +804,8 @@
         }
     }
 </script>
+
+<style>
+.pagos-ya-registrados { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 12px; padding: 10px 12px; border: 1px solid #86efac; background: #f0fdf4; border-radius: 8px; color: #14532d; font-size: 13px; }
+.pagos-ya-registrados small { color: #166534; }
+</style>

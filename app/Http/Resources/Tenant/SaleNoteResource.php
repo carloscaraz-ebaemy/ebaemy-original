@@ -17,7 +17,32 @@ class SaleNoteResource extends JsonResource
     {
 
         $sale_note = SaleNote::find($this->id);
-        return $sale_note-> getCollectionData();
+        $data = $sale_note->getCollectionData();
+
+        // Pagos que quedaron en un comprobante RECHAZADO por SUNAT emitido
+        // desde esta NV. La NV quedó sin pagos (pasaron a ese comprobante), y
+        // al emitir el nuevo la ventana los mostraba vacíos aunque la venta ya
+        // estaba cobrada. Se muestran como «ya registrado» y, al guardar,
+        // DocumentController::rescatarPagosDeRechazados los pasa al nuevo.
+        $data['pagos_de_rechazado'] = [];
+        if ($sale_note->payments->isEmpty()) {
+            $rechazados = \App\Models\Tenant\Document::where('sale_note_id', $sale_note->id)
+                ->where('state_type_id', '09')
+                ->pluck('id');
+            if ($rechazados->isNotEmpty()) {
+                $data['pagos_de_rechazado'] = \App\Models\Tenant\DocumentPayment::with('payment_method_type')
+                    ->whereIn('document_id', $rechazados)
+                    ->get()
+                    ->map(fn ($p) => [
+                        'fecha'  => optional($p->date_of_payment)->format('Y-m-d'),
+                        'metodo' => optional($p->payment_method_type)->description,
+                        'referencia' => $p->reference,
+                        'monto'  => (float) $p->payment,
+                    ])->values()->all();
+            }
+        }
+
+        return $data;
         /** Movido al modelo */
         $sale_note->seller_id = $sale_note->user_id;
         $sale_note->payments = self::getTransformPayments($sale_note->payments);
