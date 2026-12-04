@@ -336,7 +336,7 @@ class ShalomGuide
             ? ['aereo' => 1, 'declaracion_jurada' => $declaracion]
             : ($declaracionTerrestre ? ['declaracion_jurada' => $declaracion] : []);
 
-        $extraRef = new stdClass();
+        $extraRef = new \stdClass();
         $extraRef->v = $extra;
 
         // Marca del intento ANTES de llamar: si se corta, no se reintenta a ciegas.
