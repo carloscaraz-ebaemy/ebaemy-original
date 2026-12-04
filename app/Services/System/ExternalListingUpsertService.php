@@ -218,15 +218,11 @@ class ExternalListingUpsertService
         foreach ($variants as $v) {
             $sysVar = MarketplaceListingVariant::updateOrCreate(
                 ['listing_id' => $listing->id, 'tenant_variant_id' => (int) ($v['id'] ?? 0)],
-                [
+                $this->variantOffer($v) + [
                     'sku'            => isset($v['sku']) ? Str::limit((string) $v['sku'], 80, '') : null,
                     'display_name'   => Str::limit((string) ($v['display_name'] ?? 'Variante'), 150, ''),
                     'image_url'      => $this->ownImage($seller, $v['image_url'] ?? null),
                     'price'          => max(0, (float) ($v['price'] ?? 0)),
-                    'original_price' => null,
-                    'is_on_offer'    => false,
-                    'discount_pct'   => null,
-                    'offer_ends_at'  => null,
                     'stock'          => max(0, (int) ($v['stock'] ?? 0)),
                     'is_active'      => true,
                     'is_primary'     => (bool) ($v['is_primary'] ?? false),
@@ -250,6 +246,44 @@ class ExternalListingUpsertService
 
         MarketplaceListingVariant::where('listing_id', $listing->id)
             ->whereNotIn('id', $seen ?: [0])->where('is_active', true)->update(['is_active' => false]);
+    }
+
+    /**
+     * Oferta de una variante tal como la manda el vendedor. Hasta 2026-12-03 se
+     * guardaba siempre «sin oferta», y la ficha con variantes solo pinta la
+     * oferta de la variante elegida (ignora la del padre): la oferta de la
+     * Tienda virtual de PRO 9 se veía en la tienda y nunca en el marketplace.
+     * Solo cuenta si de verdad hay algo que tachar.
+     */
+    private function variantOffer(array $v): array
+    {
+        $price    = max(0, (float) ($v['price'] ?? 0));
+        $original = (float) ($v['original_price'] ?? 0);
+        $enOferta = !empty($v['is_on_offer']) && $original > 0 && $original > $price && $price > 0;
+
+        $hasta = null;
+        if ($enOferta && !empty($v['offer_ends_at'])) {
+            try {
+                $hasta = \Illuminate\Support\Carbon::parse((string) $v['offer_ends_at']);
+                if ($hasta->isPast()) {
+                    $enOferta = false;
+                }
+            } catch (\Throwable $e) {
+                $hasta = null;
+            }
+        }
+
+        if (!$enOferta) {
+            return ['original_price' => null, 'is_on_offer' => false, 'discount_pct' => null, 'offer_ends_at' => null];
+        }
+        return [
+            'original_price' => $original,
+            'is_on_offer'    => true,
+            'discount_pct'   => isset($v['discount_pct'])
+                ? max(0, min(100, (int) $v['discount_pct']))
+                : (int) round((1 - $price / $original) * 100),
+            'offer_ends_at'  => $hasta,
+        ];
     }
 
     private function validate(array $in): void
