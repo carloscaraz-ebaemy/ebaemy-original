@@ -246,7 +246,7 @@
                 </label>
                 <div v-if="detallePaquete || categoriasPedido.length" class="shg-okline" style="margin-bottom:8px">
                     Contiene: <strong>{{ detallePaquete || categoriasPedido.join(', ') }}</strong>.
-                    Shalom solo acepta estas 4 opciones; ya marcamos la que corresponde.
+                    {{ declaracion ? 'Shalom solo acepta sus opciones; ya marcamos la que corresponde.' : 'Elige la opción de Shalom que más se le parezca.' }}
                 </div>
                 <el-select v-model="declaracion" placeholder="Declaración jurada" style="width:100%">
                     <el-option v-for="d in declaraciones" :key="d" :label="d" :value="d"></el-option>
@@ -313,7 +313,12 @@ export default {
             bultos: 1,
             clave: "",
             declaracion: "",
-            declaraciones: ["Artículos de uso personal", "Documentos", "Ropa", "Electrodomésticos"],
+            // Lista de Shalom (la manda el servidor con la sugerencia; esto es el arranque).
+            declaraciones: [
+                "Documentos (Uso personal)", "Ropa (Uso personal)", "Electrodomésticos (Uso personal)",
+                "Calzado (Uso personal)", "Repuestos (Uso personal)", "Juguetes (Uso personal)",
+                "Cosméticos / Bisutería (Uso personal)", "Herramientas / Ferretería (Uso personal)",
+            ],
             // Shalom rechazó la guía terrestre pidiendo la declaración jurada.
             pideDeclaracion: false,
             // Categorías de los productos del pedido (las de la tienda).
@@ -384,6 +389,7 @@ export default {
                         const d = r.data || {};
                         this.categoriasPedido = d.categorias || [];
                         this.detallePaquete = d.detalle || null;
+                        if (Array.isArray(d.opciones) && d.opciones.length) this.declaraciones = d.opciones;
                         if (!this.declaracion && this.declaraciones.includes(d.declaracion)) {
                             this.declaracion = d.declaracion;
                         }

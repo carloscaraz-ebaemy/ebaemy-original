@@ -1035,7 +1035,7 @@ class ShipmentController extends Controller
         $data = $request->validate([
             'content'     => 'required|string|in:' . implode(',', \App\Services\Tenant\ShalomGuide::CONTENTS),
             'clave'       => 'nullable|digits:4',
-            'declaracion' => 'nullable|string|in:' . implode(',', \App\Services\Tenant\ShalomGuide::AIR_DECLARATIONS),
+            'declaracion' => 'nullable|string|in:' . implode(',', array_merge(\App\Services\Tenant\ShalomGuide::AIR_DECLARATIONS, array_keys(\App\Services\Tenant\ShalomGuide::LEGACY_DECLARATIONS))),
             'bultos'      => 'nullable|integer|min:1|max:' . \App\Services\Tenant\ShalomGuide::MAX_BULTOS,
         ], [
             'bultos.max' => 'Shalom acepta hasta ' . \App\Services\Tenant\ShalomGuide::MAX_BULTOS . ' bultos por guía. Junta los paquetes (por ejemplo, flejando las cajas) o divide el envío en dos guías.',

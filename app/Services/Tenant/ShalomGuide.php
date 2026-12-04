@@ -144,8 +144,39 @@ class ShalomGuide
     /**
      * @return array{number:?string, code:?string, ose_id:?string, clave:string}
      */
-    /** Lo que Shalom acepta como declaración jurada en envíos aéreos. */
-    public const AIR_DECLARATIONS = ['Artículos de uso personal', 'Documentos', 'Ropa', 'Electrodomésticos'];
+    /**
+     * Lo que Shalom acepta como declaración jurada (texto exacto de su panel).
+     * Shalom cambia la lista sin aviso: el 2026-12-04 dejó de existir
+     * «Artículos de uso personal» y las guías rebotaban con «Seleccione una
+     * opción válida de declaración jurada». Lista según docs.shalom-api.lat
+     * (crear-envio). Si vuelve a cambiar, se corrige AQUÍ: el diálogo y el
+     * lote la toman de este sitio.
+     */
+    public const AIR_DECLARATIONS = [
+        'Documentos (Uso personal)',
+        'Ropa (Uso personal)',
+        'Electrodomésticos (Uso personal)',
+        'Calzado (Uso personal)',
+        'Repuestos (Uso personal)',
+        'Juguetes (Uso personal)',
+        'Cosméticos / Bisutería (Uso personal)',
+        'Herramientas / Ferretería (Uso personal)',
+    ];
+
+    /** Opciones viejas que Shalom ya no acepta → la equivalente actual. */
+    public const LEGACY_DECLARATIONS = [
+        'Documentos'        => 'Documentos (Uso personal)',
+        'Ropa'              => 'Ropa (Uso personal)',
+        'Electrodomésticos' => 'Electrodomésticos (Uso personal)',
+    ];
+
+    /** Traduce una opción vieja a la vigente; lo demás se devuelve igual. */
+    public static function normalizeDeclaration(?string $d): ?string
+    {
+        $d = trim((string) $d);
+
+        return $d === '' ? null : (self::LEGACY_DECLARATIONS[$d] ?? $d);
+    }
 
     /**
      * Bultos máximos por guía. Shalom Pro no admite más de 2 por guía
@@ -168,8 +199,22 @@ class ShalomGuide
      */
     public static function suggestDeclaration(array $itemIds): array
     {
-        $porRaiz = [28 => 'Ropa', 60 => 'Electrodomésticos'];
-        $general = 'Artículos de uso personal';
+        // Raíz oficial del marketplace → opción de Shalom. Ya no hay una
+        // opción «general»: lo que no encaja queda sin sugerir y el vendedor
+        // elige (el diálogo no deja crear la guía sin declaración).
+        $porRaiz = [
+            28  => 'Ropa (Uso personal)',                     // Moda
+            60  => 'Electrodomésticos (Uso personal)',        // Tecnología
+            86  => 'Cosméticos / Bisutería (Uso personal)',   // Belleza
+            104 => 'Juguetes (Uso personal)',                 // Niños y bebés
+            188 => 'Repuestos (Uso personal)',                // Automotor
+            199 => 'Herramientas / Ferretería (Uso personal)',// Industria y oficina
+            171 => 'Documentos (Uso personal)',               // Libros, música y arte
+            212 => 'Juguetes (Uso personal)',                 // Coleccionables y hobbies
+            206 => 'Juguetes (Uso personal)',                 // Eventos y fiestas
+            226 => 'Juguetes (Uso personal)',                 // Navidad
+        ];
+        $general = null;
 
         $items = \App\Models\Tenant\Item::whereIn('id', array_filter(array_map('intval', $itemIds)))
             ->get(['id', 'category_id', 'marketplace_category_id']);
@@ -181,6 +226,9 @@ class ShalomGuide
         foreach ($items as $it) {
             $raiz = self::officialRoot($it->marketplace_category_id);
             $op = $porRaiz[$raiz] ?? $general;
+            if ($op === null) {
+                continue;
+            }
             $votos[$op] = ($votos[$op] ?? 0) + 1;
         }
         arsort($votos);
@@ -190,7 +238,7 @@ class ShalomGuide
             $declaracion = $general;
         }
 
-        return ['categorias' => $categorias, 'declaracion' => $declaracion];
+        return ['categorias' => $categorias, 'declaracion' => $declaracion, 'opciones' => self::AIR_DECLARATIONS];
     }
 
     private static function officialRoot($categoryId): ?int
@@ -276,6 +324,7 @@ class ShalomGuide
         }
 
         $aereo = !empty($s->shalom_air);
+        $declaracion = self::normalizeDeclaration($declaracion);
         if ($aereo && !in_array($declaracion, self::AIR_DECLARATIONS, true)) {
             throw new RuntimeException('El envío es aéreo: elige qué contiene el paquete (declaración jurada).');
         }
@@ -287,12 +336,16 @@ class ShalomGuide
             ? ['aereo' => 1, 'declaracion_jurada' => $declaracion]
             : ($declaracionTerrestre ? ['declaracion_jurada' => $declaracion] : []);
 
+        $extraRef = new stdClass();
+        $extraRef->v = $extra;
+
         // Marca del intento ANTES de llamar: si se corta, no se reintenta a ciegas.
         $s->forceFill(['carrier_events' => array_merge($s->carrier_events ?? [], ['create_attempt_at' => now()->toDateTimeString()])])->saveQuietly();
 
         $sinRespuesta = 'La guía pudo crearse igual. Vuelve a intentar en ' . self::ESPERA_MIN
             . ' minutos: antes de crear otra, la buscaremos en tu cuenta de Shalom.';
-        $registrar = fn (string $c) => $this->api->registerGuide($st->shalom_instance_id, $extra + [
+        // `$extra` por referencia: el reintento sin declaración lo vacía después.
+        $registrar = fn (string $c) => $this->api->registerGuide($st->shalom_instance_id, $extraRef->v + [
             'origen'    => (int) $st->shalom_origin_id,
             'destino'   => $aereo ? '0' . (int) $s->agency_office_id : (int) $s->agency_office_id,
             'documento' => $dni,
@@ -308,13 +361,26 @@ class ShalomGuide
             try {
                 $r = $registrar($clave);
             } catch (RuntimeException $e) {
-                // «No puedes usar la clave del día anterior»: no se creó nada;
-                // se reintenta una vez con la otra clave del día.
-                if (!self::esClaveDeAyer($e->getMessage()) || !($otra = self::claveDelDia($st, [$clave]))) {
+                // «Seleccione una opción válida de declaración jurada» en un
+                // envío terrestre: Shalom cambió su lista otra vez. No se creó
+                // nada; se reintenta UNA vez sin declarar (antes del 2026-11-18
+                // en terrestre era opcional). Si entonces la exige, el diálogo
+                // muestra el selector y el usuario elige de la lista nueva.
+                if ($declaracionTerrestre && (int) $e->getCode() === 400
+                    && preg_match('/opci[oó]n v[aá]lida.*declaraci/iu', $e->getMessage())) {
+                    \Illuminate\Support\Facades\Log::warning('[ShalomGuide] declaración rechazada; reintento sin ella', [
+                        'shipment_id' => $s->id, 'declaracion' => $declaracion, 'message' => $e->getMessage(),
+                    ]);
+                    $extraRef->v = [];
+                    $r = $registrar($clave);
+                } elseif (!self::esClaveDeAyer($e->getMessage()) || !($otra = self::claveDelDia($st, [$clave]))) {
+                    // «No puedes usar la clave del día anterior»: no se creó nada;
+                    // se reintenta una vez con la otra clave del día.
                     throw $e;
+                } else {
+                    $clave = $otra;
+                    $r = $registrar($clave);
                 }
-                $clave = $otra;
-                $r = $registrar($clave);
             }
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
             // Tiempo agotado o sin conexión: no se sabe si se creó. La marca se queda.
@@ -328,7 +394,7 @@ class ShalomGuide
                 \Illuminate\Support\Facades\Log::warning('[ShalomGuide] rechazo', [
                     'shipment_id' => $s->id, 'status' => $codigo, 'message' => $e->getMessage(),
                     'destino' => $aereo ? '0' . (int) $s->agency_office_id : (int) $s->agency_office_id,
-                    'campos' => array_keys($extra), 'declaracion' => $declaracion, 'content' => $content,
+                    'campos' => array_keys($extraRef->v), 'declaracion' => $declaracion, 'content' => $content,
                 ]);
                 $this->clearAttempt($s);
                 throw new RuntimeException('Shalom rechazó la guía: ' . preg_replace('/^Shalom API \d+:\s*/', '', $e->getMessage()));
