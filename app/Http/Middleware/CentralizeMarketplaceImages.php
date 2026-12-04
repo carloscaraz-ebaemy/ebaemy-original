@@ -54,9 +54,11 @@ class CentralizeMarketplaceImages
             return $html;
         }
         $dom = preg_quote($central, '~');
-        $html = preg_replace(
-            '~https://[a-z0-9-]+\.' . $dom . '/storage/uploads/~i',
-            'https://' . $central . '/storage/uploads/',
+        // También dentro de JSON embebido (data-gallery, miniaturas de
+        // variantes), donde las barras van escapadas: `https:\/\/tienda…\/storage\/uploads\/`.
+        $html = preg_replace_callback(
+            '~https:(\\\\?/){2}[a-z0-9-]+\.' . $dom . '(\\\\?/)storage(\\\\?/)uploads(\\\\?/)~i',
+            fn ($m) => 'https:' . $m[1] . $m[1] . $central . $m[2] . 'storage' . $m[3] . 'uploads' . $m[4],
             $html
         ) ?? $html;
 
