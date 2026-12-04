@@ -631,6 +631,14 @@ export default {
     props: {
         showDialog: { type: Boolean, default: false },
         orderId: { default: null },
+        /**
+         * Duplicar: id del pedido del que se COPIAN cliente, destino,
+         * referencias y productos para crear uno NUEVO. El original no se
+         * toca. Sirve cuando un paquete se mandó al cliente equivocado: al
+         * pedido enviado se le cambia el destinatario y, con esto, el cliente
+         * de siempre recibe un pedido nuevo con sus mismos datos.
+         */
+        duplicarDe: { default: null },
     },
     data() {
         return {
@@ -770,8 +778,12 @@ export default {
         editando() {
             return !!this.orderId;
         },
+        duplicando() {
+            return !this.editando && !!this.duplicarDe;
+        },
         titulo() {
-            return this.editando ? "Editar pedido" : "Nuevo pedido";
+            if (this.editando) return "Editar pedido";
+            return this.duplicando ? "Duplicar pedido #" + this.duplicarDe : "Nuevo pedido";
         },
         /** Solo DNI y RUC se consultan: carne y pasaporte no estan en RENIEC. */
         consultable() {
@@ -1049,7 +1061,11 @@ export default {
          * nueva y quien la llena es `created()`.
          */
         showDialog(abierto) {
-            if (abierto && !this.editando) this.reiniciar();
+            if (!abierto || this.editando) return;
+            this.reiniciar();
+            // Duplicar el mismo pedido dos veces reutiliza la instancia
+            // (misma clave): se vuelven a copiar los datos del original.
+            if (this.duplicando) this.cargar();
         },
     },
 
@@ -1064,7 +1080,7 @@ export default {
     created() {
         this.cargarCatalogos();
 
-        if (this.editando) this.cargar();
+        if (this.editando || this.duplicando) this.cargar();
     },
     methods: {
         /**
@@ -1186,13 +1202,15 @@ export default {
             this.problemas = [];
 
             this.$http
-                .get(`/orders/record/${this.orderId}`)
+                .get(`/orders/record/${this.orderId || this.duplicarDe}`)
                 .then(r => {
                     const d = r.data || {};
 
-                    this.lineasEditables = d.lines_editable !== false;
+                    // Al duplicar todo es editable: es un pedido nuevo, aunque
+                    // el original esté enviado o entregado.
+                    this.lineasEditables = this.duplicando || d.lines_editable !== false;
 
-                    if (!d.editable) {
+                    if (!d.editable && !this.duplicando) {
                         this.bloqueado = true;
                         this.problemas = [
                             "Este pedido ya no se puede editar: su estado es final.",
@@ -1246,6 +1264,17 @@ export default {
                     this.packageContentOriginal = this.packageContent;
 
                     this.pintarEnvio(d.shipping);
+
+                    if (this.duplicando) {
+                        // Copia de los DATOS, no del envío: sin envío original
+                        // el guardado crea uno nuevo, y la guía del pedido
+                        // copiado no viaja con él.
+                        this.envioOriginal = null;
+                        this.envio.shalom_guide = null;
+                        this.teniaLineas = false;
+                        this.packageContentOriginal = "";
+                        this.problemas = [];
+                    }
                 })
                 .catch(() => {
                     this.problemas = ["No se pudo cargar el pedido."];

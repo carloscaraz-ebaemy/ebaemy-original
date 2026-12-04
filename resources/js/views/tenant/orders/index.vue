@@ -146,7 +146,7 @@
                         >
                             <i class="fas fa-link"></i> Copiar enlace de registro
                         </button>
-                        <button class="ord-new-btn" @click="manualOrderId = null; showManualDialog = true">
+                        <button class="ord-new-btn" @click="manualOrderId = null; manualCopyOf = null; showManualDialog = true">
                             <i class="fas fa-plus"></i> Nuevo pedido
                         </button>
                     </div>
@@ -1347,6 +1347,14 @@
                                         <i class="el-icon-edit"></i>
                                         Editar pedido
                                     </el-dropdown-item>
+                                    <!-- Duplicar: pedido NUEVO con el mismo cliente, destino,
+                                         referencias y productos. Vale también sobre enviados y
+                                         entregados: es como se repone un pedido que salió al
+                                         cliente equivocado. -->
+                                    <el-dropdown-item v-if="!esAnulado(row)" command="duplicate">
+                                        <i class="el-icon-document-copy"></i>
+                                        Duplicar pedido
+                                    </el-dropdown-item>
                                     <el-dropdown-item command="timeline">
                                         <i class="el-icon-time"></i>
                                         Ver historial
@@ -1578,9 +1586,10 @@
         <!-- Alta manual: el pedido que llega por WhatsApp, telefono o mostrador
              y no lo crea ninguna integracion. -->
         <manual-order
-            :key="manualOrderId || 'nuevo'"
+            :key="manualOrderId || (manualCopyOf ? 'dup-' + manualCopyOf : 'nuevo')"
             :showDialog.sync="showManualDialog"
             :orderId="manualOrderId"
+            :duplicarDe="manualCopyOf"
             @created="onManualCreated"
         ></manual-order>
 
@@ -4361,6 +4370,8 @@ export default {
             billingData: null,
             // null = alta; con id, el mismo dialogo edita ese pedido.
             manualOrderId: null,
+            // Pedido del que se copian los datos al duplicar (ver manual_order).
+            manualCopyOf: null,
             // El modal de «solo el detalle» que abre la caja del listado.
             showDetalleDialog: false,
             detalleOrderId: null,
@@ -4832,6 +4843,7 @@ export default {
                 ),
                 timeline: () => this.openTimeline(row),
                 edit: () => this.editarPedido(row.id),
+                duplicate: () => this.duplicarPedido(row.id),
                 cancelShipment: () => this.anularEnvio(row),
                 payments: () => this.clickPayments(row.id),
                 verifyPayments: () => this.verificarCobros(row),
@@ -6140,7 +6152,14 @@ export default {
         },
 
         editarPedido(orderId) {
+            this.manualCopyOf = null;
             this.manualOrderId = orderId;
+            this.showManualDialog = true;
+        },
+        /** Abre el alta con los datos del pedido copiados: el original no se toca. */
+        duplicarPedido(orderId) {
+            this.manualOrderId = null;
+            this.manualCopyOf = orderId;
             this.showManualDialog = true;
         },
         /**
@@ -6164,6 +6183,7 @@ export default {
          */
         onManualCreated(id = null, envio = null) {
             this.manualOrderId = null;
+            this.manualCopyOf = null;
             this.recargar(id);
             this.loadChipCounts();
             this.loadStats();
