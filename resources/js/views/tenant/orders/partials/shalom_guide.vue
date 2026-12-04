@@ -117,11 +117,16 @@
                     <template v-else>
                         <div class="shg-field">
                             <label>Documento de quien recoge <span class="shg-req">*</span></label>
-                            <el-input v-model="f.destinatario" maxlength="12" placeholder="DNI (8), RUC (11) o CE"></el-input>
+                            <el-input v-model="f.destinatario" maxlength="12" placeholder="DNI (8), RUC (11) o CE"
+                                      @input="alEscribirDoc"></el-input>
+                            <small class="shg-sub" :class="{ 'shg-sub--warn': docAviso }">
+                                <template v-if="buscandoDoc">Buscando el nombre…</template>
+                                <template v-else>{{ docEstado || "Con 8 u 11 dígitos se busca solo en tus clientes y en RENIEC/SUNAT." }}</template>
+                            </small>
                         </div>
                         <div class="shg-field">
                             <label>Nombre <small class="shg-opt-l">(para el panel)</small></label>
-                            <el-input v-model="f.nombre" maxlength="150"></el-input>
+                            <el-input v-model="f.nombre" maxlength="150" placeholder="Se completa con el documento, o escríbelo"></el-input>
                         </div>
                     </template>
                     <div class="shg-field">
@@ -322,6 +327,13 @@ export default {
             oficinas: [],
             buscando: false,
             espera: null,
+            // Consulta del documento de quien recoge (clientes de la tienda, luego RENIEC/SUNAT).
+            buscandoDoc: false,
+            docEstado: "",
+            docAviso: false,
+            nombreTraido: "",
+            timerDoc: null,
+            peticionDoc: 0,
         };
     },
     computed: {
@@ -414,7 +426,57 @@ export default {
                 this.f.destino = p.id;
             }
         },
+        /**
+         * Al escribir el documento de quien recoge: con 8 u 11 dígitos se
+         * busca el nombre solo, primero en los clientes de la tienda y si no
+         * en RENIEC/SUNAT (mismo servicio que el alta de pedidos). Si el
+         * operador ya corrigió el nombre a mano, no se le pisa.
+         */
+        alEscribirDoc() {
+            clearTimeout(this.timerDoc);
+            const doc = (this.f.destinatario || "").replace(/D+/g, "");
+            // Documento distinto: el nombre que trajo la consulta anterior ya no vale.
+            if (this.nombreTraido && this.f.nombre === this.nombreTraido) this.f.nombre = "";
+            this.nombreTraido = "";
+            this.docEstado = "";
+            this.docAviso = false;
+            if (doc.length !== 8 && doc.length !== 11) return;
+            this.timerDoc = setTimeout(() => this.buscarDoc(doc), 450);
+        },
+        buscarDoc(doc) {
+            const peticion = ++this.peticionDoc;
+            this.buscandoDoc = true;
+            this.$http
+                .get("/orders/search-customer", { params: { document_number: doc } })
+                .then(r => {
+                    if (peticion !== this.peticionDoc) return;
+                    const d = r.data || {};
+                    const c = d.customer || {};
+                    if (!d.found || !c.name) {
+                        this.docEstado = d.message || "No figura con ese documento: escribe el nombre.";
+                        this.docAviso = true;
+                        return;
+                    }
+                    if (!(this.f.nombre || "").trim() || this.f.nombre === this.nombreTraido) {
+                        this.f.nombre = c.name;
+                        this.nombreTraido = c.name;
+                    }
+                    this.docEstado = { cartera: "Cliente de tu cartera.", dni: "Nombre traído de RENIEC.", ruc: "Razón social traída de SUNAT." }[d.source] || "Nombre encontrado.";
+                    const cel = String(c.phone || "").replace(/D+/g, "");
+                    if (/^9d{8}$/.test(cel)) this.docEstado += " Su celular: " + cel + ".";
+                })
+                .catch(() => {
+                    if (peticion !== this.peticionDoc) return;
+                    this.docEstado = "No se pudo consultar: escribe el nombre a mano.";
+                    this.docAviso = true;
+                })
+                .then(() => { if (peticion === this.peticionDoc) this.buscandoDoc = false; });
+        },
         volver() {
+            clearTimeout(this.timerDoc);
+            this.docEstado = "";
+            this.docAviso = false;
+            this.nombreTraido = "";
             this.modo = null;
             this.challenge = null;
             this.f = {};
@@ -537,6 +599,7 @@ export default {
 .shg-req { color: #dc2626; }
 .shg-opt-l { font-weight: 400; color: #64748b; }
 .shg-sub { display: block; font-size: 12px; color: #64748b; margin-top: 4px; }
+.shg-sub--warn { color: #b45309; }
 .shg-hint { font-size: 13px; color: #475569; margin: 0 0 14px; line-height: 1.45; }
 .shg-warn { font-size: 13px; background: #fff7e6; color: #8a5300; border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; line-height: 1.45; }
 .shg-alert { background: #fef2f2; color: #b91c1c; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
