@@ -82,6 +82,17 @@
             }
         }
 
+        function fail(hole) {
+            // Se queda el título con su enlace: la página sigue siendo usable.
+            hole.removeAttribute('aria-busy');
+            hole.classList.add('is-failed');
+        }
+        function fill(hole, html) {
+            if (!html || html.trim() === '') { hole.remove(); return; }
+            insert(hole, html);
+        }
+
+        // Una sección suelta (la pide el botón «🔥 Ofertas» en móvil).
         function load(hole) {
             if (hole._mpLoad) return hole._mpLoad;
             hole._mpLoad = fetch(hole.getAttribute('data-src'), {
@@ -91,15 +102,33 @@
                 if (r.status === 204) return '';
                 if (!r.ok) throw new Error('HTTP ' + r.status);
                 return r.text();
-            }).then(function (html) {
-                if (html.trim() === '') { hole.remove(); return; }
-                insert(hole, html);
-            }).catch(function () {
-                // Se queda el título con su enlace: la página sigue siendo usable.
-                hole.removeAttribute('aria-busy');
-                hole.classList.add('is-failed');
-            });
+            }).then(function (html) { fill(hole, html); })
+              .catch(function () { fail(hole); });
             return hole._mpLoad;
+        }
+
+        // Todas de una vez, en UNA petición y YA (2026-12-03). Antes se
+        // esperaba al evento `load` y a que el hueco se acercara con el
+        // scroll: con el servidor a ~160 ms de ida y vuelta, en móvil las
+        // secciones bajo el pliegue se quedaban en blanco 4-5 s. El JSON
+        // pesa ~20 KB y sus fotos son lazy: no le quita nada a la foto del
+        // LCP, que ya está pedida cuando este script corre.
+        function loadAll(list) {
+            if (!list.length) return;
+            var keys = list.map(function (h) { return h.getAttribute('data-showcase-defer'); });
+            var p = fetch('{{ route('marketplace.showcase_sections') }}?s=' + encodeURIComponent(keys.join(',')), {
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            });
+            list.forEach(function (hole) {
+                hole._mpLoad = p.then(function (data) {
+                    fill(hole, data && Object.prototype.hasOwnProperty.call(data, hole.getAttribute('data-showcase-defer'))
+                        ? data[hole.getAttribute('data-showcase-defer')] : '');
+                }).catch(function () { fail(hole); });
+            });
         }
 
         window.mpShowcaseLoad = function (key) {
@@ -107,22 +136,12 @@
             return hole ? load(hole) : Promise.resolve();
         };
 
-        // Se empieza a vigilar DESPUÉS de `load`: los huecos que caen a menos
-        // de 800 px del primer pliegue se pedirían si no en plena carga,
-        // compitiendo con la foto del LCP por la red y el hilo principal.
-        function watch() {
-            if (!('IntersectionObserver' in window)) { holes.forEach(load); return; }
-            var io = new IntersectionObserver(function (entries) {
-                entries.forEach(function (e) {
-                    if (!e.isIntersecting) return;
-                    io.unobserve(e.target);
-                    load(e.target);
-                });
-            }, { rootMargin: '800px 0px' });
-            holes.forEach(function (h) { io.observe(h); });
-        }
-        if (document.readyState === 'complete') watch();
-        else window.addEventListener('load', watch, { once: true });
+        // En ≤700 px el carril de ofertas no se pinta (solo el botón y su
+        // modal): se pide al tocar el botón, como antes. El resto, ya.
+        var narrow = window.matchMedia && window.matchMedia('(max-width: 700px)').matches;
+        loadAll(holes.filter(function (h) {
+            return !(narrow && h.getAttribute('data-showcase-defer') === 'ofertas');
+        }));
 
         // «🔥 Ofertas» antes de que llegue el carril: lo trae y abre el modal.
         var fab = document.querySelector('[data-offers-lazy-fab]');

@@ -593,6 +593,52 @@ class MarketplaceController extends Controller
      */
     public function showcaseSection(Request $request, string $seccion)
     {
+        $html = $this->renderShowcaseSection($seccion);
+
+        $res = $html === '' ? response('', 204) : response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+        return $res->header('Cache-Control', 'public, max-age=300')
+                   ->header('X-Robots-Tag', 'noindex');
+    }
+
+    /**
+     * Todas las secciones diferidas de una vez: `?s=reel-86,reel-104,videos`.
+     * Devuelve {clave: html} (html vacío = sección sin contenido).
+     *
+     * Por qué (2026-12-03): el inicio pedía cada sección por separado, recién
+     * tras el evento `load` y solo al acercarse con el scroll. El servidor
+     * está en EE. UU. y desde Perú cada ida y vuelta cuesta ~160 ms: en un
+     * móvil con 4G las secciones bajo el pliegue se quedaban en blanco 4-5 s.
+     * Ahora el navegador las pide todas en UNA petición apenas termina de
+     * leer el HTML, y aquí cada fragmento sale de una caché de 5 min.
+     */
+    public function showcaseSections(Request $request)
+    {
+        $keys = array_values(array_unique(array_filter(
+            explode(',', (string) $request->query('s', '')),
+            fn ($k) => preg_match('/^(reel-\d+|videos|ofertas)$/', $k)
+        )));
+        $out = [];
+        foreach (array_slice($keys, 0, 12) as $k) {
+            $out[$k] = $this->renderShowcaseSection($k);
+        }
+
+        return response()->json($out)
+            ->header('Cache-Control', 'public, max-age=300')
+            ->header('X-Robots-Tag', 'noindex');
+    }
+
+    /** El HTML de una sección diferida, cacheado 5 min (es igual para todos). */
+    private function renderShowcaseSection(string $seccion): string
+    {
+        return (string) Cache::remember('mp_showcase_frag_v1_' . $seccion, 300, function () use ($seccion) {
+            $html = $this->buildShowcaseSection($seccion);
+
+            return app(\App\Http\Middleware\CentralizeMarketplaceImages::class)->rewrite($html);
+        });
+    }
+
+    private function buildShowcaseSection(string $seccion): string
+    {
         $showcase = app(\App\Services\Marketplace\HomeShowcase::class);
         $html = '';
 
@@ -619,9 +665,7 @@ class MarketplaceController extends Controller
             }
         }
 
-        $res = $html === '' ? response('', 204) : response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
-        return $res->header('Cache-Control', 'public, max-age=300')
-                   ->header('X-Robots-Tag', 'noindex');
+        return $html;
     }
 
     /**

@@ -1739,7 +1739,7 @@ if ($hostname) {
     // DNS es `*.ebaemy.com`. Quien cierra esa puerta ahora es el middleware,
     // que puede permitir varios hosts (`ebaemy.com` y `www.`) donde
     // `Route::domain()` solo acepta uno. Ver EnsureMainDomain.
-    Route::domain($app_url)->middleware(\App\Http\Middleware\EnsureMainDomain::class)->group(function () {
+    Route::domain($app_url)->middleware([\App\Http\Middleware\EnsureMainDomain::class, \App\Http\Middleware\CentralizeMarketplaceImages::class])->group(function () {
         Route::get('login', 'System\LoginController@showLoginForm')->name('login');
         Route::post('login', 'System\LoginController@login')->middleware('throttle:10,1');
         Route::post('logout', 'System\LoginController@logout')->name('logout');
@@ -1827,6 +1827,8 @@ if ($hostname) {
         // Secciones de la vitrina del inicio que van bajo el pliegue
         // (carruseles 2-5, videos, ofertas): el inicio las pide al acercarse
         // con el scroll. Ver MarketplaceController::showcaseSection.
+        Route::get('marketplace/_vitrina', 'MarketplaceController@showcaseSections')
+             ->middleware('throttle:180,1')->name('marketplace.showcase_sections');
         Route::get('marketplace/_vitrina/{seccion}', 'MarketplaceController@showcaseSection')
              ->where('seccion', 'reel-[0-9]+|videos|ofertas')
              ->middleware('throttle:180,1')->name('marketplace.showcase_section');
