@@ -4,13 +4,13 @@
 @section('description', 'Revisa los productos de tu carrito agrupados por tienda. Cada tienda gestiona su propia entrega y comprobante.')
 @section('robots', 'noindex, follow')
 @section('canonical', route('marketplace.cart'))
-
-
-
-@section('con@push('styles')
+@push('styles')
 <link rel="stylesheet" href="{{ asset_v('css/mp-cart.css') }}">
 @endpush
-tent')
+
+
+
+@section('content')
 
 @if(session('mp_message'))
     <div role="status" style="margin:0 0 14px;padding:12px 14px;border:1px solid #fcd34d;background:#fffbeb;border-radius:12px;font-size:14px">{{ session('mp_message') }}</div>

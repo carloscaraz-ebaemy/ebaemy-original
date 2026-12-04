@@ -4,13 +4,13 @@
 @section('description', 'Completa tus datos de entrega. Cada tienda gestiona su propio envío y comprobante.')
 @section('robots', 'noindex, follow')
 @section('canonical', route('marketplace.checkout'))
-
-
-
-@section('con@push('styles')
+@push('styles')
 <link rel="stylesheet" href="{{ asset_v('css/mp-checkout.css') }}">
 @endpush
-tent')
+
+
+
+@section('content')
 
 <nav class="mp-breadcrumb" aria-label="breadcrumb">
     <a href="{{ route('marketplace.index') }}">Marketplace</a>

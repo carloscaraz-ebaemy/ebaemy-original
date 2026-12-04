@@ -233,6 +233,9 @@
 @endif
 @endpush
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset_v('css/mp-show.css') }}">
+@endpush
 @section('content')
 
 {{-- Breadcrumb --}}
@@ -341,10 +344,7 @@
 <script src="{{ asset_v('js/mp-show.js') }}" defer></script>
 
 
-    {{-- ════════════@push('styles')
-<link rel="stylesheet" href="{{ asset_v('css/mp-show.css') }}">
-@endpush
-═══════════ INFO + COMPRA ═══════════════════════ --}}
+    {{-- ═══════════════════════ INFO + COMPRA ═══════════════════════ --}}
     <div class="mp-detail-info">
 
         @php $sellerStorePageUrl = $listing->store_url ?: ('https://' . $listing->tenant_fqdn); @endphp

@@ -222,26 +222,19 @@
 
     {{-- Rutas que usan los scripts externos (js/marketplace-ui.js): antes
          cada bloque inline las incrustaba con @json(route()). --}}
-    <script>
-    window.MP = {
-        routes: @json([
-            'marketplace.index'                 => route('marketplace.index'),
-            'marketplace.csrf'                  => route('marketplace.csrf'),
-            'marketplace.newsletter'            => route('marketplace.newsletter'),
-            'marketplace.cart'                  => route('marketplace.cart'),
-            'marketplace.cart.json'             => route('marketplace.cart.json'),
-            'marketplace.cart.mini'             => route('marketplace.cart.mini'),
-            'marketplace.cart.add'              => route('marketplace.cart.add'),
-            'marketplace.cart.bulk_add'         => route('marketplace.cart.bulk_add'),
-            'marketplace.favorites.toggle'      => route('marketplace.favorites.toggle'),
-            'marketplace.favorites.json'        => route('marketplace.favorites.json'),
-            'marketplace.search.suggest'        => route('marketplace.search.suggest'),
-            'marketplace.account.coupons.count' => route('marketplace.account.coupons.count'),
-        ]),
-        assets: { sw: @json(asset('sw-marketplace.js')) },
-        embed: {{ $isEmbed ? 'true' : 'false' }}
-    };
-    </script>
+    @php
+        // En una variable: @json() parte sus argumentos por las comas, así
+        // que un array literal dentro de la directiva rompe la compilación.
+        $mpRoutes = [];
+        foreach (['marketplace.index', 'marketplace.csrf', 'marketplace.newsletter', 'marketplace.cart',
+                  'marketplace.cart.json', 'marketplace.cart.mini', 'marketplace.cart.add', 'marketplace.cart.bulk_add',
+                  'marketplace.favorites.toggle', 'marketplace.favorites.json', 'marketplace.search.suggest',
+                  'marketplace.account.coupons.count'] as $mpRouteName) {
+            $mpRoutes[$mpRouteName] = route($mpRouteName);
+        }
+        $mpConfig = ['routes' => $mpRoutes, 'assets' => ['sw' => asset('sw-marketplace.js')], 'embed' => (bool) $isEmbed];
+    @endphp
+    <script>window.MP = {!! json_encode($mpConfig, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) !!};</script>
     {{-- Los scripts de la interfaz (buscador, mini-carrito, favoritos,
          galería de las tarjetas, «Ver más», bottom sheet, menú…), antes
          ~85 KB inline. `defer`: se descarga en paralelo con el HTML y corre
