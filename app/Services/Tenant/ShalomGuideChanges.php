@@ -220,7 +220,18 @@ class ShalomGuideChanges
             throw new RuntimeException('El código venció o no es de este envío. Vuelve a pedirlo.');
         }
 
-        $r = $this->api->confirmSelfManagement($this->instance(), $challenge, strtoupper(trim($code)));
+        try {
+            $r = $this->api->confirmSelfManagement($this->instance(), $challenge, strtoupper(trim($code)),
+                ['guia' => $s->tracking_number, 'codigo' => $s->tracking_code]);
+        } catch (RuntimeException $e) {
+            if (preg_match('/clave de seguridad/iu', $e->getMessage())) {
+                Cache::forget($this->cacheKey($challenge));
+                throw new RuntimeException('El código era correcto, pero Shalom pide validar la clave de seguridad de la guía (código '
+                    . $s->tracking_code . ') y no aplica el cambio desde el API. Hazlo en pro.shalom.pe → Envíos → Autogestión '
+                    . 'y luego pulsa «Actualizar desde Shalom» aquí para que el pedido lo tome.');
+            }
+            throw $e;
+        }
         if (isset($r['success']) && $r['success'] === false) {
             throw new RuntimeException('Shalom no aceptó el código: ' . ($r['message'] ?? $r['error'] ?? 'revísalo'));
         }

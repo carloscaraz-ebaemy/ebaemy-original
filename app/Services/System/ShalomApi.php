@@ -232,13 +232,19 @@ class ShalomApi
     }
 
     /** POST /shipments/self-management/confirm — aplica el cambio con el código recibido. */
-    public function confirmSelfManagement(string $instanceId, string $challengeId, string $code): array
+    public function confirmSelfManagement(string $instanceId, string $challengeId, string $code, array $guide = []): array
     {
         $this->assertInstances();
 
-        return $this->send('post', '/shipments/self-management/confirm', [
+        // `guia`/`codigo` no están en la doc del confirm, pero Shalom respondió
+        // «Valida la clave de seguridad de tu envío» justo en este paso
+        // (2026-12-04, guía en destino): se mandan también aquí por si el
+        // intermediario los necesita para aplicar el cambio. Si los ignora,
+        // no estorban.
+        return $this->send('post', '/shipments/self-management/confirm', array_filter([
             'instanceId' => $instanceId, 'challengeId' => $challengeId, 'clave' => $code,
-        ], null, 30);
+            'guia' => $guide['guia'] ?? null, 'codigo' => $guide['codigo'] ?? null,
+        ], fn ($v) => $v !== null && $v !== ''), null, 30);
     }
 
     /** GET /shipments/self-management — autogestiones hechas sobre una guía (trae la guía nueva de un cambio de destino). */
