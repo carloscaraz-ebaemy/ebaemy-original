@@ -1357,15 +1357,35 @@ class MarketplaceController extends Controller
      * quedan con 1 card por producto). Llamar DESPUÉS de
      * decorateListingsWithVariantData en las vistas de listado.
      */
-    private function explodeVariantsIntoCards($listings, ?string $q = null): void
+    /**
+     * Modos del desdoble, decisión del dueño 2026-12-03:
+     *  - 'search' (por defecto): solo cuando hay texto buscado. En el inicio y
+     *    los carruseles un producto con 8 colores no debe ocupar 8 tarjetas ni
+     *    tapar a las demás tiendas.
+     *  - 'always': página de la tienda dentro del marketplace. Una tienda con
+     *    un solo producto y varias variantes se veía abandonada con una tarjeta.
+     *  - 'sparse': categorías. Solo en la primera página y si la grilla tiene
+     *    menos de SPARSE_GRID_MAX tarjetas, con tope SPARSE_CARDS_EACH por
+     *    producto; al crecer la categoría vuelve sola a una tarjeta por producto.
+     */
+    private const SPARSE_GRID_MAX   = 8;
+    private const SPARSE_CARDS_EACH = 3;
+
+    private function explodeVariantsIntoCards($listings, ?string $q = null, string $mode = 'search'): void
     {
         if (!$listings instanceof \Illuminate\Contracts\Pagination\Paginator) {
             return;
         }
-        if (trim((string) $q) === '') {
-            return;
-        }
         $items = collect($listings->items());
+        $hayBusqueda = trim((string) $q) !== '';
+        if (!$hayBusqueda) {
+            if ($mode === 'search') {
+                return;
+            }
+            if ($mode === 'sparse' && ($items->count() >= self::SPARSE_GRID_MAX || $listings->currentPage() > 1)) {
+                return;
+            }
+        }
         $variantListingIds = $items->filter(fn($l) => !empty($l->has_variants))->pluck('id');
         if ($variantListingIds->isEmpty()) {
             return;
@@ -1389,6 +1409,9 @@ class MarketplaceController extends Controller
         }
         $buscando = !empty($tokensBuscados);
         $maxCards = $buscando ? 12 : 6;
+        if ($mode === 'sparse' && !$buscando) {
+            $maxCards = self::SPARSE_CARDS_EACH;
+        }
 
         $expanded = collect();
         foreach ($items as $l) {
@@ -1708,7 +1731,7 @@ class MarketplaceController extends Controller
 
         $listings = $query->paginate(24)->withQueryString();
         $this->decorateListingsWithVariantData($listings);
-        $this->explodeVariantsIntoCards($listings);
+        $this->explodeVariantsIntoCards($listings, null, 'sparse');
         $this->decorateListingsWithAlsoIn($listings);
         $this->decorateListingsWithPersonalCoupon($listings);
         // Total de la categoría — NO depende de los filtros de la petición
@@ -1766,7 +1789,7 @@ class MarketplaceController extends Controller
 
         $listings = $query->paginate(24)->withQueryString();
         $this->decorateListingsWithVariantData($listings);
-        $this->explodeVariantsIntoCards($listings);
+        $this->explodeVariantsIntoCards($listings, null, 'sparse');
         $this->decorateListingsWithAlsoIn($listings);
         $this->decorateListingsWithPersonalCoupon($listings);
         $total = Cache::remember('mp_catoff_total_v1_' . $category->id, 1800, function () use ($category) {
@@ -2413,7 +2436,7 @@ class MarketplaceController extends Controller
 
         $listings = $query->paginate(24)->withQueryString();
         $this->decorateListingsWithVariantData($listings);
-        $this->explodeVariantsIntoCards($listings, $q);
+        $this->explodeVariantsIntoCards($listings, $q, 'always');
         $this->decorateListingsWithAlsoIn($listings);
         $this->decorateListingsWithPersonalCoupon($listings);
         $total = Cache::remember('mp_shop_total_v1_' . $hostname->id, 1800, function () use ($hostname) {
