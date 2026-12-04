@@ -171,6 +171,13 @@ class OrderShipmentActionController extends Controller
             app(ShipmentController::class)->shalomChangeStart($request, $envio));
     }
 
+    /** Traer al pedido lo que se cambió directamente en pro.shalom.pe. */
+    public function shalomSincronizar(Request $request, Order $order)
+    {
+        return $this->reenviar($order, fn ($envio) =>
+            app(ShipmentController::class)->shalomSync($request, $envio));
+    }
+
     /** Confirmar el cambio con el código de Shalom. */
     public function shalomCambioConfirmar(Request $request, Order $order)
     {

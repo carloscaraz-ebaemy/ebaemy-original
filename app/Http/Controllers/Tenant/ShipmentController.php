@@ -1211,6 +1211,18 @@ class ShipmentController extends Controller
         return response()->json(['success' => true] + $r);
     }
 
+    /** Trae los cambios hechos directamente en pro.shalom.pe (destino, guía nueva, quién recoge). */
+    public function shalomSync(Request $request, ShippingRequest $shipment): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $msg = app(\App\Services\Tenant\ShalomGuideChanges::class)->syncFromShalom($shipment);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()]);
+        }
+
+        return response()->json(['success' => true, 'message' => $msg]);
+    }
+
     /** Confirma el cambio con el código que Shalom mandó por SMS o email. */
     public function shalomChangeConfirm(Request $request, ShippingRequest $shipment): \Illuminate\Http\JsonResponse
     {

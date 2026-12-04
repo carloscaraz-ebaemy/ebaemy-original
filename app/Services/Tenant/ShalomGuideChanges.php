@@ -189,6 +189,16 @@ class ShalomGuideChanges
                 return ['wait' => true, 'message' => 'Shalom deja cambiar la oficina cuando el paquete llegue a '
                     . ($s->agency_office_name ?: 'su destino actual') . '. Ahora va en camino.'];
             }
+            // Shalom Pro exige «validar la clave de seguridad» de la guía antes
+            // de la autogestión (visto 2026-12-04, guía 106390842 en destino):
+            // el intermediario ya le manda el código de la guía y aun así lo
+            // rechaza. Se indica el camino que sí funciona: hacerlo en
+            // pro.shalom.pe y traerlo con «Actualizar desde Shalom».
+            if (preg_match('/clave de seguridad/iu', $e->getMessage())) {
+                throw new RuntimeException('Shalom pide validar la clave de seguridad de la guía (código ' . $s->tracking_code
+                    . ') y no acepta el cambio desde aquí. Hazlo en pro.shalom.pe → Envíos → Autogestión y luego pulsa '
+                    . '«Actualizar desde Shalom» en este diálogo para que el pedido lo tome.');
+            }
             throw $e;
         }
         if (empty($r['challengeId'])) {
@@ -218,21 +228,7 @@ class ShalomGuideChanges
 
         if ($pend['tipo'] === 'cambio_destino') {
             $office = ShalomAgency::find((int) $pend['destino']) ?: ShalomAgency::where('ter_id', (int) $pend['destino'])->first();
-            $antes = $s->agency_office_name;
-            $s->forceFill(array_filter([
-                'agency_office_id'      => (int) $pend['destino'],
-                'agency_office_name'    => $office->name ?? null,
-                'agency_office_address' => $office->address ?? null,
-                'reference'             => $office->name ?? null,
-                'destination_city'      => $office->zone ?? null,
-            ], fn ($v) => $v !== null))->save();
-            // Vuelve a viajar: el «llegó» de la oficina anterior ya no vale y
-            // el aviso al cliente se manda cuando llegue a la nueva.
-            $ce = $s->carrier_events ?? [];
-            unset($ce['pending_destino'], $ce['pending_alerted'], $ce['notified_destino']);
-            $ce['rerouted_at'] = now()->format('Y-m-d H:i');
-            $s->forceFill(['carrier_events' => $ce, 'carrier_status' => 'transito'])->saveQuietly();
-            ShippingAuditLog::log(ShippingAuditLog::ACTION_EDIT, $s->id, 'agency_office_id', $antes, $office->name ?? $pend['destino'], 'Oficina de destino cambiada en Shalom');
+            $this->aplicarOficina($s, $office, (int) $pend['destino'], 'Oficina de destino cambiada en Shalom');
             $nueva = $this->adoptarGuiaNueva($s);
 
             return 'Listo: Shalom llevará el paquete a la oficina ' . ($office->name ?? $pend['destino']) . '.'
@@ -247,6 +243,91 @@ class ShalomGuideChanges
         ShippingAuditLog::log(ShippingAuditLog::ACTION_EDIT, $s->id, 'pickup_person_dni', $antes, $pend['destinatario'], 'Quien recoge cambiado en Shalom');
 
         return 'Listo: ahora puede recoger el paquete la persona con documento ' . $pend['destinatario'] . '.';
+    }
+
+    /** Copia al envío la oficina nueva y lo pone de nuevo «en tránsito». */
+    private function aplicarOficina(ShippingRequest $s, ?ShalomAgency $office, int $terId, string $nota): void
+    {
+        $antes = $s->agency_office_name;
+        $s->forceFill(array_filter([
+            'agency_office_id'      => $terId ?: null,
+            'agency_office_name'    => $office->name ?? null,
+            'agency_office_address' => $office->address ?? null,
+            'reference'             => $office->name ?? null,
+            'destination_city'      => $office->zone ?? null,
+        ], fn ($v) => $v !== null))->save();
+        // Vuelve a viajar: el «llegó» de la oficina anterior ya no vale y
+        // el aviso al cliente se manda cuando llegue a la nueva.
+        $ce = $s->carrier_events ?? [];
+        unset($ce['pending_destino'], $ce['pending_alerted'], $ce['notified_destino']);
+        $ce['rerouted_at'] = now()->format('Y-m-d H:i');
+        $s->forceFill(['carrier_events' => $ce, 'carrier_status' => 'transito'])->saveQuietly();
+        ShippingAuditLog::log(ShippingAuditLog::ACTION_EDIT, $s->id, 'agency_office_id', $antes, $office->name ?? $terId, $nota);
+    }
+
+    /**
+     * Trae al pedido los cambios hechos DIRECTAMENTE en pro.shalom.pe: cambio
+     * de destino (oficina + guía nueva) y quién recoge. Para cuando Shalom no
+     * acepta la autogestión desde el API («valida la clave de seguridad») y la
+     * tienda la hace en la web de Shalom. Devuelve qué se tomó.
+     */
+    public function syncFromShalom(ShippingRequest $s): string
+    {
+        if (!$s->tracking_number) {
+            throw new RuntimeException('Este envío no tiene guía de Shalom.');
+        }
+        $r = $this->api->selfManagementHistory($this->instance(), (string) $s->tracking_number);
+        $hist = collect($r['data'] ?? [])->filter(fn ($x) => ($x['estado'] ?? '') !== 'Rechazada')->sortByDesc('fecha_autogestion');
+        $hechos = [];
+
+        $destino = $hist->first(fn ($x) => ($x['autogestion'] ?? '') === 'cambio_destino');
+        if ($destino) {
+            $nombre = trim((string) ($destino['destino']['nombre'] ?? ''));
+            $office = $nombre !== '' ? ShalomAgency::whereRaw('UPPER(name) = ?', [mb_strtoupper($nombre)])->first() : null;
+            if (!$office && $nombre !== '') {
+                $office = ShalomAgency::where('name', 'like', $nombre . '%')
+                    ->when(!empty($destino['destino']['provincia']), fn ($q) => $q->where('province', 'like', '%' . $destino['destino']['provincia'] . '%'))
+                    ->first();
+            }
+            $distinta = $office ? ((int) $office->ter_id !== (int) $s->agency_office_id)
+                                : (mb_strtoupper((string) $s->agency_office_name) !== mb_strtoupper($nombre));
+            if ($distinta) {
+                if ($office) {
+                    $this->aplicarOficina($s, $office, (int) $office->ter_id, 'Oficina de destino tomada de pro.shalom.pe');
+                } else {
+                    $antes = $s->agency_office_name;
+                    $s->forceFill(['agency_office_name' => $nombre, 'reference' => $nombre])->save();
+                    ShippingAuditLog::log(ShippingAuditLog::ACTION_EDIT, $s->id, 'agency_office_name', $antes, $nombre, 'Oficina de destino tomada de pro.shalom.pe (sin ficha en el catálogo)');
+                }
+                $hechos[] = 'destino ahora ' . ($office->name ?? $nombre);
+            }
+            $nueva = $this->adoptarGuiaNueva($s);
+            if ($nueva) {
+                $hechos[] = 'guía nueva ' . $nueva;
+            }
+        }
+
+        $contacto = $hist->first(fn ($x) => ($x['autogestion'] ?? '') === 'cambiar_contacto');
+        if ($contacto) {
+            $c = $contacto['contacto'] ?? $contacto['destinatario'] ?? [];
+            $doc = preg_replace('/\D/', '', (string) ($c['documento'] ?? ''));
+            if ($doc !== '' && $doc !== (string) $s->pickup_person_dni && $doc !== preg_replace('/\D/', '', (string) $s->dni)) {
+                $antes = $s->pickup_person_dni;
+                $s->forceFill(array_filter([
+                    'pickup_person_dni'  => $doc,
+                    'pickup_person_name' => trim((string) ($c['nombre'] ?? '')) ?: null,
+                ], fn ($v) => $v !== null))->save();
+                ShippingAuditLog::log(ShippingAuditLog::ACTION_EDIT, $s->id, 'pickup_person_dni', $antes, $doc, 'Quien recoge tomado de pro.shalom.pe');
+                $hechos[] = 'recoge ' . (trim((string) ($c['nombre'] ?? '')) ?: $doc);
+            }
+        }
+
+        if (!$hechos) {
+            return 'Shalom no registra cambios nuevos sobre la guía ' . $s->tracking_number . '. Si acabas de hacerlo, espera un momento y vuelve a intentar.';
+        }
+        rescue(fn () => app(ShalomTracking::class)->refresh($s->fresh()), null, false);
+
+        return 'Tomado de Shalom: ' . implode(', ', $hechos) . '.';
     }
 
     /**

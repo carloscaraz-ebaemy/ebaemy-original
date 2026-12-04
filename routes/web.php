@@ -599,6 +599,8 @@ if ($hostname) {
                  ->whereNumber('order')->name('orders.shipping.shalom_change')->middleware('throttle:6,1');
             Route::post('orders/{order}/envio/shalom-cambio/confirmar', [\App\Http\Controllers\Tenant\OrderShipmentActionController::class, 'shalomCambioConfirmar'])
                  ->whereNumber('order')->name('orders.shipping.shalom_change_confirm')->middleware('throttle:10,1');
+            Route::post('orders/{order}/envio/shalom-sincronizar', [\App\Http\Controllers\Tenant\OrderShipmentActionController::class, 'shalomSincronizar'])
+                 ->whereNumber('order')->name('orders.shipping.shalom_sync')->middleware('throttle:10,1');
             Route::get('orders/envio/{shipment}/shalom-ticket', [\App\Http\Controllers\Tenant\ShipmentController::class, 'shalomVoucher'])
                  ->whereNumber('shipment')->name('orders.shipping.shalom_voucher');
             Route::get('orders/envio/{shipment}/shalom-imprimir', [\App\Http\Controllers\Tenant\ShipmentController::class, 'shalomPrint'])

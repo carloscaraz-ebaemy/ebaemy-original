@@ -88,6 +88,11 @@
                     ¿Reparto a domicilio, devolución o retener la carga? Pídelo en
                     <a href="https://pro.shalom.pe" target="_blank" rel="noopener">pro.shalom.pe</a>.
                 </p>
+                <!-- Lo hecho en la web de Shalom (cuando el API no lo acepta) se trae aquí. -->
+                <button type="button" class="shg-opt shg-opt--sync" :disabled="cargando" @click="sincronizar">
+                    <b>{{ cargando ? 'Consultando a Shalom…' : 'Actualizar desde Shalom' }}</b>
+                    <span>¿Cambiaste el destino o quién recoge en pro.shalom.pe? Trae ese cambio y la guía nueva a este pedido.</span>
+                </button>
                 <button v-if="sh.can_remove" type="button" class="shg-danger" @click="ir('quitar')">Quitar esta guía del pedido</button>
             </template>
 
@@ -393,6 +398,11 @@ export default {
         cerrar() {
             this.$emit("update:showDialog", false);
         },
+        sincronizar() {
+            this.post("shalom-sincronizar", {})
+                .then(d => this.terminado(d.message))
+                .catch(e => this.fallo(e, "No se pudo consultar a Shalom."));
+        },
         solicitarAviso() {
             this.post("shalom-cambio", { tipo: "cambio_destino", destino: this.f.destino, avisar: 1 })
                 .then(d => this.terminado(d.message))
@@ -600,6 +610,7 @@ export default {
 .shg-opt-l { font-weight: 400; color: #64748b; }
 .shg-sub { display: block; font-size: 12px; color: #64748b; margin-top: 4px; }
 .shg-sub--warn { color: #b45309; }
+.shg-opt--sync { border-style: dashed; }
 .shg-hint { font-size: 13px; color: #475569; margin: 0 0 14px; line-height: 1.45; }
 .shg-warn { font-size: 13px; background: #fff7e6; color: #8a5300; border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; line-height: 1.45; }
 .shg-alert { background: #fef2f2; color: #b91c1c; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
