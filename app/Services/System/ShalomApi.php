@@ -330,6 +330,13 @@ class ShalomApi
             ->{$method}(rtrim(config('services.shalom.url') ?: 'https://api.shalom-api.lat', '/') . $path, $data);
 
         if ($res->failed()) {
+            // 502/503/504 son del intermediario (Cloudflare o el proxy caído un
+            // momento), no de Shalom ni del dato enviado: el cuerpo es «error
+            // code: 502» y al usuario solo le sirve saber que debe reintentar.
+            if (in_array($res->status(), [502, 503, 504], true)) {
+                Log::warning('Shalom API no disponible', ['path' => $path, 'status' => $res->status(), 'body' => substr($res->body(), 0, 300)]);
+                throw new RuntimeException('El servicio de Shalom no respondió (' . $res->status() . '). No se cambió nada: vuelve a intentarlo en un minuto.', $res->status());
+            }
             $msg = $res->json('error') ?? $res->json('message');
             if ($msg === null) {
                 // A veces responde con una página HTML (error de Shalom Pro detrás
