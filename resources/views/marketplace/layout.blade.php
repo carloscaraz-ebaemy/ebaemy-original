@@ -214,6 +214,39 @@
          a eso nginx puede servirlo con caducidad de un año. --}}
     <link rel="stylesheet" href="{{ asset_v('css/design-tokens.css') }}">
     <link rel="stylesheet" href="{{ asset_v('css/marketplace.css') }}">
+    {{-- Lo que hasta el 2026-12-03 iba inline en cada página (shell, cards,
+         ofertas, filtros, pie, mini-carrito…): ~70 KB de CSS que el móvil
+         volvía a bajar y procesar en cada visita. Ahora es un archivo con
+         caché de un año; la segunda página ya no lo descarga. --}}
+    <link rel="stylesheet" href="{{ asset_v('css/marketplace-ui.css') }}">
+
+    {{-- Rutas que usan los scripts externos (js/marketplace-ui.js): antes
+         cada bloque inline las incrustaba con @json(route()). --}}
+    <script>
+    window.MP = {
+        routes: @json([
+            'marketplace.index'                 => route('marketplace.index'),
+            'marketplace.csrf'                  => route('marketplace.csrf'),
+            'marketplace.newsletter'            => route('marketplace.newsletter'),
+            'marketplace.cart'                  => route('marketplace.cart'),
+            'marketplace.cart.json'             => route('marketplace.cart.json'),
+            'marketplace.cart.mini'             => route('marketplace.cart.mini'),
+            'marketplace.cart.add'              => route('marketplace.cart.add'),
+            'marketplace.cart.bulk_add'         => route('marketplace.cart.bulk_add'),
+            'marketplace.favorites.toggle'      => route('marketplace.favorites.toggle'),
+            'marketplace.favorites.json'        => route('marketplace.favorites.json'),
+            'marketplace.search.suggest'        => route('marketplace.search.suggest'),
+            'marketplace.account.coupons.count' => route('marketplace.account.coupons.count'),
+        ]),
+        assets: { sw: @json(asset('sw-marketplace.js')) },
+        embed: {{ $isEmbed ? 'true' : 'false' }}
+    };
+    </script>
+    {{-- Los scripts de la interfaz (buscador, mini-carrito, favoritos,
+         galería de las tarjetas, «Ver más», bottom sheet, menú…), antes
+         ~85 KB inline. `defer`: se descarga en paralelo con el HTML y corre
+         al terminar de leerlo, antes de DOMContentLoaded, en orden. --}}
+    <script src="{{ asset_v('js/marketplace-ui.js') }}" defer></script>
 
     {{-- Estilos de cards/grid/paginador compartidos por las 4 vistas que
          renderizan listings (home, categoría oficial, categoría legacy,
@@ -256,88 +289,7 @@
          cookie y una promesa cuando no, el primer clic de un visitante que
          llega por cache daria 419 segun quien ganara la carrera. Mejor un
          `await` de mas que un «agregar al carrito» que falla a veces. --}}
-    <script>
-    (function () {
-        var pedido = null;   // promesa en vuelo, para no pedirlo dos veces
-        var token  = null;   // token ya resuelto por el endpoint
 
-        function deCookie() {
-            var m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
-            return m ? decodeURIComponent(m[1]) : null;
-        }
-
-        /**
-         * Cabeceras para un fetch que necesita CSRF.
-         * @param  {Object} base  cabeceras propias de la llamada
-         * @return {Promise<Object>}
-         */
-        window.mpCsrfHeaders = function (base) {
-            var h = Object.assign({}, base || {});
-
-            var c = deCookie();
-            if (c) { h['X-XSRF-TOKEN'] = c; return Promise.resolve(h); }
-            if (token) { h['X-CSRF-TOKEN'] = token; return Promise.resolve(h); }
-
-            if (!pedido) {
-                pedido = fetch('{{ route('marketplace.csrf') }}', {
-                    credentials: 'same-origin',
-                    headers: { 'Accept': 'application/json' },
-                }).then(function (r) { return r.json(); })
-                  .then(function (d) { token = (d && d.token) || null; })
-                  .catch(function () { /* se reintenta en la llamada siguiente */ })
-                  .then(function () { pedido = null; });
-            }
-
-            return pedido.then(function () {
-                var c2 = deCookie();
-                if (c2) h['X-XSRF-TOKEN'] = c2;
-                else if (token) h['X-CSRF-TOKEN'] = token;
-                return h;
-            });
-        };
-
-        /**
-         * El token EN CLARO, para el campo `_token` de un formulario normal:
-         * un POST de formulario no puede mandar cabeceras, asi que la cookie
-         * cifrada no sirve ahi.
-         * @return {Promise<string>}
-         */
-        window.mpCsrfToken = function () {
-            if (token) return Promise.resolve(token);
-            if (!pedido) window.mpCsrfHeaders();   // dispara la peticion
-
-            return (pedido || Promise.resolve()).then(function () { return token || ''; });
-        };
-
-        // Se pide por adelantado si no hay cookie, para que el token ya este
-        // listo cuando el visitante pulse algo y no espere a la ida y vuelta.
-        if (!deCookie()) window.mpCsrfHeaders();
-
-        // Formularios de paginas cacheables: su campo `_token` sale vacio del
-        // servidor (ver partials/csrf-field) y se rellena aqui. Se pide al
-        // cargar, y si aun no ha llegado cuando alguien envia, se retiene el
-        // envio y se reanuda — mejor esperar medio segundo que comerse un 419.
-        var campos = document.querySelectorAll('input[name="_token"][data-mp-token]');
-        if (campos.length) {
-            window.mpCsrfToken().then(function (t) {
-                campos.forEach(function (c) { if (!c.value) c.value = t; });
-            });
-
-            document.addEventListener('submit', function (e) {
-                var form = e.target;
-                if (!form || !form.querySelector) return;
-                var campo = form.querySelector('input[name="_token"][data-mp-token]');
-                if (!campo || campo.value) return;   // ya tiene token: adelante
-
-                e.preventDefault();
-                window.mpCsrfToken().then(function (t) {
-                    campo.value = t;
-                    form.submit();
-                });
-            }, true);
-        }
-    })();
-    </script>
 </head>
 <body class="{{ $isEmbed ? 'is-embed' : '' }}">
 
@@ -355,28 +307,7 @@
      carrito»…). Se usan con window.mpAnnounce(texto[, {toast:true}]). --}}
 <div id="mpLiveRegion" class="mp-sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="mpActionToast" class="mp-action-toast" aria-hidden="true"></div>
-<script>
-(function () {
-    var timer = null;
-    window.mpAnnounce = function (texto, opts) {
-        var live = document.getElementById('mpLiveRegion');
-        if (live) {
-            // Vaciar y volver a escribir: un mismo texto dos veces seguidas
-            // (añadir dos productos) se anuncia las dos veces.
-            live.textContent = '';
-            setTimeout(function () { live.textContent = texto; }, 60);
-        }
-        if (opts && opts.toast) {
-            var t = document.getElementById('mpActionToast');
-            if (!t) return;
-            t.textContent = texto;
-            t.classList.add('is-visible');
-            clearTimeout(timer);
-            timer = setTimeout(function () { t.classList.remove('is-visible'); }, 2600);
-        }
-    };
-})();
-</script>
+
 
 {{-- ═══════════════════════ TOP BAR (desktop) ═══════════════════════ --}}
 <div class="mp-topbar">
@@ -472,158 +403,7 @@
             @endif
         @endif
 
-        <script>
-            (function () {
-                var btn = document.getElementById('mpMegaToggle');
-                var tpl = document.getElementById('mpMegaTpl');
-                if (!btn || !tpl) return;
 
-                var drawer, panes, backBtn, titleEl, rootBtns, childPanes;
-
-                // El drawer vive en un <template> hasta que hace falta. Se
-                // instancia directamente en el <body>: dentro del <header>
-                // sticky, position:fixed podria calcularse contra el header si
-                // algun ancestor (sticky, transform, filter, contain) crea un
-                // containing block.
-                // Fuera de la página de una tienda, el contenido se pide a
-                // marketplace.category_menu (cache pública 10 min). Se
-                // adelanta SOLO la descarga (texto, sin analizarlo) 3 s después
-                // de `load`, para que el primer toque no espere a la red; se
-                // analiza y construye al abrir.
-                var src = tpl.getAttribute('data-src');
-                var htmlP = null;
-                function fetchHtml() {
-                    if (!htmlP) {
-                        htmlP = fetch(src, { credentials: 'same-origin' })
-                            .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-                            .catch(function (e) { htmlP = null; throw e; });   // se reintenta al siguiente toque
-                    }
-                    return htmlP;
-                }
-                if (src) {
-                    var prefetch = function () { setTimeout(function () { fetchHtml().catch(function () {}); }, 3000); };
-                    if (document.readyState === 'complete') prefetch();
-                    else window.addEventListener('load', prefetch, { once: true });
-                }
-                function ensure() {
-                    if (drawer) return Promise.resolve();
-                    if (!src || tpl.content.firstElementChild) { build(); return Promise.resolve(); }
-                    return fetchHtml().then(function (html) {
-                        if (!drawer) { tpl.innerHTML = html; build(); }
-                    }).catch(function () {});
-                }
-                function build() {
-                    if (drawer) return;
-                    document.body.appendChild(tpl.content.cloneNode(true));
-                    drawer     = document.getElementById('mpMegaPanel');
-                    panes      = document.getElementById('mpCatPanes');
-                    backBtn    = document.getElementById('mpCatBack');
-                    titleEl    = document.getElementById('mpCatTitle');
-                    rootBtns   = drawer.querySelectorAll('.mp-cat-drawer__root');
-                    childPanes = drawer.querySelectorAll('.mp-cat-drawer__child-pane');
-                    bind();
-                }
-
-                function isMobile() { return window.matchMedia('(max-width: 700px)').matches; }
-
-                function open() {
-                    // Quitar 'hidden' nativo PRIMERO (presente al cargar para
-                    // evitar FOUC con la lista de categorias visible un
-                    // instante antes del CSS). El doble RAF asegura que el
-                    // navegador procesa el cambio de display antes del
-                    // transition del slide-in.
-                    drawer.hidden = false;
-                    // El modal de Ofertas del día podía quedar abierto encima
-                    // (se abre solo al cargar) y su fondo tapaba las categorías.
-                    if (window.mpOffersClose) window.mpOffersClose();
-                    requestAnimationFrame(function () {
-                        requestAnimationFrame(function () {
-                            drawer.classList.add('is-open');
-                            drawer.setAttribute('aria-hidden', 'false');
-                            btn.setAttribute('aria-expanded', 'true');
-                            document.body.style.overflow = 'hidden';
-                            if (isMobile()) {
-                                panes.classList.remove('is-children-view');
-                                backBtn.style.display = 'none';
-                                titleEl.textContent = 'Categorías';
-                            }
-                        });
-                    });
-                }
-                function close() {
-                    drawer.classList.remove('is-open');
-                    drawer.setAttribute('aria-hidden', 'true');
-                    btn.setAttribute('aria-expanded', 'false');
-                    document.body.style.overflow = '';
-                    // Re-aplicar hidden DESPUES de la animacion de salida
-                    // (280ms del slide-out) para evitar que el contenido
-                    // reaparezca visualmente al cerrar.
-                    setTimeout(function () {
-                        if (!drawer.classList.contains('is-open')) {
-                            drawer.hidden = true;
-                        }
-                    }, 320);
-                }
-                function selectRoot(id, name) {
-                    rootBtns.forEach(function (b) {
-                        b.classList.toggle('is-active', String(b.dataset.catId) === String(id));
-                    });
-                    childPanes.forEach(function (p) {
-                        p.classList.toggle('is-active', String(p.dataset.catId) === String(id));
-                    });
-                    if (isMobile()) {
-                        panes.classList.add('is-children-view');
-                        backBtn.style.display = 'inline-flex';
-                        titleEl.textContent = name;
-                    }
-                }
-
-                btn.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    ensure().then(function () {
-                        if (!drawer) return;
-                        drawer.classList.contains('is-open') ? close() : open();
-                    });
-                });
-                // Se prepara en cuanto el dedo o el raton se acercan al boton,
-                // asi el primer toque no espera a construirlo.
-                ['pointerenter', 'touchstart', 'focus'].forEach(function (ev) {
-                    btn.addEventListener(ev, ensure, { once: true, passive: true });
-                });
-
-                function bind() {
-                rootBtns.forEach(function (b) {
-                    b.addEventListener('click', function (e) {
-                        e.preventDefault();
-                        var id   = b.dataset.catId;
-                        var name = b.dataset.catName;
-                        // Mobile: solo cambiar vista. Desktop: el click revela children
-                        // pero si volvemos a clickear el mismo root activo, navegamos a
-                        // la categoria.
-                        if (!isMobile() && b.classList.contains('is-active')) {
-                            window.location.href = b.dataset.catHref;
-                            return;
-                        }
-                        selectRoot(id, name);
-                    });
-                });
-
-                backBtn.addEventListener('click', function () {
-                    panes.classList.remove('is-children-view');
-                    backBtn.style.display = 'none';
-                    titleEl.textContent = 'Categorías';
-                });
-
-                // Backdrop + boton X cierran
-                drawer.addEventListener('click', function (e) {
-                    if (e.target.closest('[data-mega-close]')) close();
-                });
-                document.addEventListener('keydown', function (e) {
-                    if (e.key === 'Escape' && drawer.classList.contains('is-open')) close();
-                });
-                }
-            })();
-        </script>
 
         <div class="mp-nav-actions">
             <a href="{{ route('marketplace.favorites') }}" class="mp-nav-link" id="mpFavNavLink"
@@ -933,183 +713,11 @@
     </div>
 </footer>
 
-<script>
-(function(){
-    const form = document.getElementById('mpNewsletterForm');
-    const msg  = document.getElementById('mpNewsletterMsg');
-    if (!form || !msg) return;
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const input = form.querySelector('input[name=email]');
-        const btn   = form.querySelector('button');
-        const email = (input.value || '').trim();
-        if (!email) {
-            msg.textContent = 'Ingresa un email válido.';
-            msg.className = 'mp-footer-newsletter__msg is-error';
-            return;
-        }
-        btn.disabled = true;
-        const originalBtn = btn.textContent;
-        btn.textContent = '…';
-        msg.textContent = '';
-        try {
-            const res = await fetch(@json(route('marketplace.newsletter')), {
-                method: 'POST',
-                headers: await window.mpCsrfHeaders({
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                }),
-                credentials: 'same-origin',
-                body: JSON.stringify({ email }),
-            });
-            const data = await res.json();
-            msg.textContent = data.message || (res.ok ? '✓ Listo' : '✕ Error');
-            msg.className = 'mp-footer-newsletter__msg ' + (res.ok && data.success ? 'is-ok' : 'is-error');
-            if (res.ok && data.success) {
-                input.value = '';
-                btn.textContent = '✓';
-            } else {
-                btn.disabled = false;
-                btn.textContent = originalBtn;
-            }
-        } catch (err) {
-            msg.textContent = 'No se pudo conectar. Intenta de nuevo.';
-            msg.className = 'mp-footer-newsletter__msg is-error';
-            btn.disabled = false;
-            btn.textContent = originalBtn;
-        }
-    });
-})();
-</script>
 
-<script>
-/**
- * Formato de importes del marketplace. Mismo resultado que `number_format($x, 2)`
- * de PHP: separador de miles y dos decimales.
- *
- * Con `toFixed(2)` a secas —que es lo que habia repetido en ocho sitios— el
- * server pintaba «S/ 1,234.50» y el navegador «S/ 1234.50», asi que cualquier
- * repintado en vivo (mini-cart, badge, buscador) cambiaba el aspecto de los
- * importes a mitad de la compra. Se define aqui, una vez, y lo usan todos.
- */
-window.mpMoney = (function () {
-    const nf = new Intl.NumberFormat('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
-    return n => 'S/ ' + nf.format(Number(n) || 0);
-})();
-</script>
 
-<script>
-(function(){
-    const badge = document.getElementById('mpCartBadge');
-    if (!badge) return;
-    function paint(summary) {
-        const count = (summary && summary.count) || 0;
-        if (count > 0) {
-            badge.textContent = count > 99 ? '99+' : String(count);
-            badge.style.display = 'inline-block';
-        } else {
-            badge.style.display = 'none';
-        }
 
-        // Barra inferior móvil "Ver carrito" (solo existe en el home/listado):
-        // se muestra SOLO cuando hay productos, con cantidad + total. Antes
-        // estaba siempre visible y se veía poco profesional.
-        const bar = document.querySelector('.mp-mobile-actionbar');
-        if (bar) {
-            if (count > 0) {
-                bar.classList.add('is-visible');
-                bar.setAttribute('aria-hidden', 'false');
-                document.body.classList.add('mp-cartbar-on');
-                const c = document.getElementById('mpMabCount');
-                if (c) c.textContent = '(' + count + ')';
-                const t = document.getElementById('mpMabTotal');
-                if (t && summary && summary.subtotal != null) t.textContent = window.mpMoney(summary.subtotal);
-            } else {
-                bar.classList.remove('is-visible');
-                bar.setAttribute('aria-hidden', 'true');
-                document.body.classList.remove('mp-cartbar-on');
-            }
-        }
-    }
-    window.mpCartBadgeUpdate = paint;
-    fetch(@json(route('marketplace.cart.json')), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
-        .then(r => r.json()).then(paint).catch(function(){ /* silent */ });
-})();
 
-// Badge del navbar para cupones (solo usuarios logueados). Carga el
-// conteo al inicio + expone mpCouponBadgeUpdate(n) para refrescar
-// despus de aplicar un cupn en checkout o asignar uno nuevo. Adems
-// trackea el conteo en window.mpCouponCount + window.mpCouponTenantIds
-// para que otros touchpoints (mini-cart hint, badge en cards, banner
-// home) los lean sin re-fetchear.
-window.mpCouponCount = 0;
-window.mpCouponTenantIds = []; // hostname_ids donde el user tiene cupn
-(function(){
-    const cbadge = document.getElementById('mpCouponBadge');
-    const hint   = document.getElementById('mpMiniCartCouponHint');
-    const hintN  = document.getElementById('mpMiniCartCouponHintCount');
-    function paint(n) {
-        const count = parseInt(n, 10) || 0;
-        window.mpCouponCount = count;
-        // Badge navbar
-        if (cbadge) {
-            if (count > 0) {
-                cbadge.textContent = count > 99 ? '99+' : String(count);
-                cbadge.style.display = 'inline-block';
-            } else {
-                cbadge.style.display = 'none';
-            }
-        }
-        // Hint en mini-cart drawer
-        if (hint && hintN) {
-            if (count > 0) {
-                hintN.textContent = count;
-                hint.style.display = 'flex';
-            } else {
-                hint.style.display = 'none';
-            }
-        }
-    }
-    window.mpCouponBadgeUpdate = paint;
-    // Solo fetcheamos si hay endpoint disponible (user logueado tiene navbar
-    // con icono; anonimous no, evitamos pegada innecesaria).
-    if (cbadge) {
-        fetch(@json(route('marketplace.account.coupons.count')), {
-            headers: { 'Accept': 'application/json' },
-            credentials: 'same-origin',
-        })
-        .then(r => r.json())
-        .then(d => {
-            window.mpCouponTenantIds = Array.isArray(d.tenant_ids) ? d.tenant_ids : [];
-            paint(d.count);
-            // Disparar evento para que las cards ya renderizadas pinten su badge
-            window.dispatchEvent(new CustomEvent('mp:coupons-loaded', {
-                detail: { count: d.count, tenant_ids: window.mpCouponTenantIds }
-            }));
-        })
-        .catch(function(){ /* silent */ });
-    }
-})();
 
-// Badge del navbar para favoritos. El conteo inicial lo carga el script
-// de listing-card; aquí solo exponemos la función paint.
-(function(){
-    const fbadge = document.getElementById('mpFavBadge');
-    if (!fbadge) return;
-    window.mpFavBadgeUpdate = function (count) {
-        const n = parseInt(count, 10) || 0;
-        if (n > 0) {
-            fbadge.textContent = n > 99 ? '99+' : String(n);
-            fbadge.style.display = 'inline-block';
-        } else {
-            fbadge.style.display = 'none';
-        }
-    };
-})();
-</script>
 
 {{-- JS común a todas las vistas que renderizan cards de listings:
      hover en color dots + click en nombre de tienda. --}}
@@ -1167,237 +775,7 @@ window.mpCouponTenantIds = []; // hostname_ids donde el user tiene cupn
      endpoint searchSuggest con cache 60s). Sin bloque de categorías: el
      drawer "Categorías" ya las cubre y aquí llenaban la pantalla.
      ↑/↓ navegan, Enter abre la suggestion activa o submitea el form. --}}
-<script>
-(function(){
-    const input   = document.getElementById('mpSearchInput');
-    const dropdown= document.getElementById('mpSearchSuggest');
-    const form    = document.getElementById('mpSearchForm');
-    if (!input || !dropdown || !form) return;
 
-    const SUGGEST_URL = @json(route('marketplace.search.suggest'));
-    const SEARCH_BASE = @json(route('marketplace.index'));
-    const HISTORY_KEY = 'mp_recent_searches';
-    const HISTORY_MAX = 6;
-    let timer = null;
-    let lastQ = '';
-    let activeIdx = -1;
-    let items = [];
-
-    const esc = s => String(s).replace(/[&<>"']/g, c => ({
-        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-    }[c]));
-
-    /* Historial local: no sale de este navegador. */
-    function historyRead() {
-        try {
-            const raw = localStorage.getItem(HISTORY_KEY);
-            if (!raw) return [];
-            const arr = JSON.parse(raw);
-            return Array.isArray(arr)
-                ? arr.filter(t => typeof t === 'string' && t.trim()).slice(0, HISTORY_MAX)
-                : [];
-        } catch (e) { return []; } /* modo privado o storage bloqueado */
-    }
-    function historyPush(q) {
-        q = String(q || '').trim().replace(/\s+/g, ' ').slice(0, 60);
-        if (q.length < 2) return;
-        try {
-            const low = q.toLowerCase();
-            const next = [q, ...historyRead().filter(t => t.toLowerCase() !== low)].slice(0, HISTORY_MAX);
-            localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-        } catch (e) { /* sin storage el buscador sigue funcionando */ }
-    }
-    function historyClear() {
-        try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
-    }
-
-    function close() {
-        dropdown.classList.remove('is-open');
-        dropdown.setAttribute('aria-hidden','true');
-        activeIdx = -1;
-    }
-    function open() {
-        dropdown.classList.add('is-open');
-        dropdown.setAttribute('aria-hidden','false');
-    }
-
-    function productItemHtml(s, i) {
-        const url = SEARCH_BASE.replace(/\/$/,'') + '/item/' + s.slug;
-        const badges = [];
-        if (s.is_pack) badges.push('<span class="mp-search-suggest__badge mp-search-suggest__badge--pack">📦 Pack</span>');
-        if (s.is_on_offer && s.discount_pct) badges.push(`<span class="mp-search-suggest__badge mp-search-suggest__badge--offer">-${s.discount_pct}%</span>`);
-        if (s.out_of_stock) badges.push('<span class="mp-search-suggest__badge mp-search-suggest__badge--out">Agotado</span>');
-        return `
-            <a class="mp-search-suggest__item" data-idx="${i}" href="${url}">
-                ${s.image_url ? `<img class="mp-search-suggest__thumb" src="${esc(s.image_url)}" alt="" loading="lazy">` : '<div class="mp-search-suggest__thumb"></div>'}
-                <div class="mp-search-suggest__info">
-                    <span class="mp-search-suggest__title">${esc(s.title)}</span>
-                    <span class="mp-search-suggest__meta">
-                        ${badges.join('')}
-                        ${s.tenant_name ? '<span>· ' + esc(s.tenant_name) + '</span>' : ''}
-                    </span>
-                </div>
-                <span class="mp-search-suggest__price">${window.mpMoney(s.price || 0)}</span>
-            </a>`;
-    }
-
-    /* Input vacío: sólo el historial. Sin historial el desplegable no se abre. */
-    function renderHistory() {
-        const hist = historyRead();
-        if (!hist.length) { close(); return false; }
-        let html = '<div class="mp-search-suggest__section">';
-        html += '<div class="mp-search-suggest__header mp-search-suggest__header--row">'
-             +  '<span>Tus búsquedas recientes</span>'
-             +  '<button type="button" class="mp-search-suggest__clear" data-clear="1">Borrar</button>'
-             +  '</div>';
-        hist.forEach((t, i) => {
-            html += `
-                <a class="mp-search-suggest__item mp-search-suggest__item--recent" data-idx="${i}" data-q="${esc(t)}" href="${SEARCH_BASE}?q=${encodeURIComponent(t)}">
-                    <svg class="mp-search-suggest__recent-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
-                    <span class="mp-search-suggest__title">${esc(t)}</span>
-                </a>`;
-        });
-        html += '</div>';
-        dropdown.innerHTML = html;
-        items = Array.from(dropdown.querySelectorAll('.mp-search-suggest__item'));
-        activeIdx = -1;
-        open();
-        return true;
-    }
-
-    function render(data, q) {
-        const sug = data.suggestions || [];
-        const shops = data.shops || [];
-        let html = '';
-
-        /* Lo tecleado no daba nada y se corrigio la errata: hay que DECIRLO.
-           Mostrar resultados de otra palabra sin avisar confunde mas que el
-           vacio, porque parece que el buscador ignora lo que se escribio. */
-        if (data.corrected_to) {
-            html += `<div class="mp-search-suggest__corrected">`
-                 +  `Mostrando resultados para <strong>${esc(data.corrected_to)}</strong>`
-                 +  `</div>`;
-        }
-        /* Busqueda flexible: ningun producto tiene TODAS las palabras. Igual
-           que la correccion, se dice: son parecidos, no lo que se escribio. */
-        if (data.loose) {
-            html += `<div class="mp-search-suggest__corrected">`
-                 +  `No encontramos "<strong>${esc(q)}</strong>" exacto; te mostramos productos parecidos`
-                 +  `</div>`;
-        }
-
-        if (sug.length) {
-            html += '<div class="mp-search-suggest__section">';
-            html += '<div class="mp-search-suggest__header">Productos</div>';
-            sug.forEach((s, i) => { html += productItemHtml(s, i); });
-            html += '</div>';
-        }
-        if (shops.length) {
-            html += '<div class="mp-search-suggest__section">';
-            html += '<div class="mp-search-suggest__header">Tiendas</div>';
-            shops.forEach(sh => {
-                const url = SEARCH_BASE + '/tienda/' + encodeURIComponent(sh.subdomain || '');
-                html += `
-                    <a class="mp-search-suggest__item" href="${url}">
-                        <div class="mp-search-suggest__thumb" style="display:flex;align-items:center;justify-content:center;font-size:18px">🏪</div>
-                        <div class="mp-search-suggest__info">
-                            <span class="mp-search-suggest__title">${esc(sh.name)}</span>
-                            <span class="mp-search-suggest__meta">${sh.products_count} productos</span>
-                        </div>
-                    </a>`;
-            });
-            html += '</div>';
-        }
-
-        if (html) {
-            /* Si se corrigio, "ver todos" tiene que llevar al termino corregido:
-               con el original la pagina saldria vacia. */
-            const qVer = data.corrected_to || q;
-            html += `<a class="mp-search-suggest__seemore" href="${SEARCH_BASE}?q=${encodeURIComponent(qVer)}">Ver todos los resultados →</a>`;
-        } else {
-            /* Sin resultados se dice y nada más: no se rellena con populares. */
-            html = `<div class="mp-search-suggest__empty">Sin resultados para "${esc(q)}"</div>`;
-        }
-
-        dropdown.innerHTML = html;
-        items = Array.from(dropdown.querySelectorAll('.mp-search-suggest__item'));
-        activeIdx = -1;
-        open();
-    }
-
-    async function fetchSuggest(q) {
-        try {
-            const res = await fetch(`${SUGGEST_URL}?q=${encodeURIComponent(q)}`, {
-                headers: { 'Accept': 'application/json' },
-                credentials: 'same-origin'
-            });
-            const data = await res.json();
-            if (q !== lastQ) return; /* descartar respuestas viejas */
-            render(data, q);
-        } catch (e) { /* silencio: red caída no debe romper UI */ }
-    }
-
-    input.addEventListener('input', () => {
-        const q = input.value.trim();
-        lastQ = q;
-        clearTimeout(timer);
-        if (q.length < 2) { renderHistory(); return; }
-        timer = setTimeout(() => fetchSuggest(q), 250);
-    });
-
-    input.addEventListener('keydown', (e) => {
-        if (!dropdown.classList.contains('is-open')) return;
-        if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            if (items.length === 0) return;
-            activeIdx = (activeIdx + 1) % items.length;
-            items.forEach((el, i) => el.classList.toggle('is-active', i === activeIdx));
-            items[activeIdx]?.scrollIntoView({ block: 'nearest' });
-        } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            if (items.length === 0) return;
-            activeIdx = activeIdx <= 0 ? items.length - 1 : activeIdx - 1;
-            items.forEach((el, i) => el.classList.toggle('is-active', i === activeIdx));
-            items[activeIdx]?.scrollIntoView({ block: 'nearest' });
-        } else if (e.key === 'Enter') {
-            if (activeIdx >= 0 && items[activeIdx]) {
-                e.preventDefault();
-                const el = items[activeIdx];
-                historyPush(el.dataset.q || input.value);
-                window.location.href = el.href;
-            }
-        } else if (e.key === 'Escape') {
-            close();
-        }
-    });
-
-    /* Lo que se busca se guarda; lo que se elige del desplegable también. */
-    form.addEventListener('submit', () => historyPush(input.value));
-    dropdown.addEventListener('click', (e) => {
-        if (e.target.closest('[data-clear]')) {
-            e.preventDefault();
-            historyClear();
-            close();
-            input.focus();
-            return;
-        }
-        const recent = e.target.closest('.mp-search-suggest__item--recent');
-        if (recent) { historyPush(recent.dataset.q || ''); return; }
-        if (e.target.closest('.mp-search-suggest__item, .mp-search-suggest__seemore')) historyPush(input.value);
-    });
-
-    /* Cerrar al click fuera */
-    document.addEventListener('click', (e) => {
-        if (!form.contains(e.target)) close();
-    });
-    input.addEventListener('focus', () => {
-        const q = input.value.trim();
-        if (q.length >= 2 && dropdown.innerHTML) { open(); return; }
-        /* Foco con el input vacío: historial o nada, y cero peticiones. */
-        if (q.length < 2) { lastQ = q; renderHistory(); }
-    });
-})();
-</script>
 
 {{-- ════════════════════════ MINI-CART DRAWER ════════════════════════
      Panel deslizable que se abre al hacer click en el icono del carrito.
@@ -1449,242 +827,18 @@ window.mpCouponTenantIds = []; // hostname_ids donde el user tiene cupn
     <div class="mp-mini-cart__backdrop" id="mpMiniCartBackdrop"></div>
 </div>
 
-<script>
-(function () {
-    const drawer   = document.getElementById('mpMiniCart');
-    const navLink  = document.getElementById('mpCartNavLink');
-    const closeBtn = document.getElementById('mpMiniCartClose');
-    const backdrop = document.getElementById('mpMiniCartBackdrop');
-    const body     = document.getElementById('mpMiniCartBody');
-    const foot     = document.getElementById('mpMiniCartFoot');
-    const totalEl  = document.getElementById('mpMiniCartTotal');
-    const countEl  = document.getElementById('mpMiniCartCount');
 
-    if (!drawer || !navLink) return;
-
-    const miniUrl = @json(route('marketplace.cart.mini'));
-    const cartUrl = @json(route('marketplace.cart'));
-    const idxUrl  = @json(route('marketplace.index'));
-
-    function escapeHtml(s) {
-        return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
-
-    function renderEmpty() {
-        body.innerHTML = `
-            <div class="mp-mini-cart__empty">
-                <div class="mp-mini-cart__empty-icon">🛒</div>
-                <h4>Tu carrito está vacío</h4>
-                <p>Agrega productos del marketplace para verlos aquí.</p>
-                <a href="${idxUrl}" class="mp-mini-cart__btn mp-mini-cart__btn--primary" style="display:inline-block">Explorar productos</a>
-            </div>`;
-        foot.style.display = 'none';
-        countEl.style.display = 'none';
-    }
-
-    function renderData(data) {
-        const stores = data.stores || [];
-        const summary = data.summary || { count: 0, subtotal: 0 };
-
-        if (!stores.length || summary.count === 0) {
-            renderEmpty();
-            return;
-        }
-
-        countEl.textContent = summary.count;
-        countEl.style.display = '';
-
-        let html = '';
-        stores.forEach(store => {
-            html += `<div class="mp-mini-cart__store">
-                <div class="mp-mini-cart__store-head">`;
-            if (store.tenant_logo) {
-                html += `<img class="mp-mini-cart__store-logo" src="${escapeHtml(store.tenant_logo)}" alt="">`;
-            } else {
-                html += `<span class="mp-mini-cart__store-logo" style="display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">🏪</span>`;
-            }
-            html += `<span class="mp-mini-cart__store-name">${escapeHtml(store.tenant_name || store.tenant_fqdn || 'Tienda')}</span>
-                <span style="font-weight:700;color:#0c6b65">${window.mpMoney(store.subtotal || 0)}</span>
-            </div>`;
-
-            (store.items || []).forEach(line => {
-                html += `<div class="mp-mini-cart__line" data-line-id="${line.listing_id ?? ''}">`;
-                if (line.image) {
-                    html += `<img class="mp-mini-cart__line-img" src="${escapeHtml(line.image)}" alt="" loading="lazy">`;
-                } else {
-                    html += `<div class="mp-mini-cart__line-img"></div>`;
-                }
-                html += `<div class="mp-mini-cart__line-info">
-                    <div class="mp-mini-cart__line-title">${escapeHtml(line.title)}</div>
-                    <div class="mp-mini-cart__line-meta">${line.quantity} × ${window.mpMoney(line.price)}</div>
-                </div>
-                <div class="mp-mini-cart__line-actions">
-                    <div class="mp-mini-cart__line-total">${window.mpMoney(line.line_total)}</div>
-                    ${line.listing_id ? `
-                        <button type="button" class="mp-mini-cart__line-remove js-mini-cart-remove"
-                                data-listing-id="${line.line_key || line.listing_id}"
-                                aria-label="Eliminar del carrito" title="Eliminar">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-                        </button>
-                    ` : ''}
-                </div>
-                </div>`;
-            });
-            html += `</div>`;
-        });
-
-        body.innerHTML = html;
-        totalEl.textContent = window.mpMoney(summary.subtotal || 0);
-        foot.style.display = '';
-    }
-
-    function open() {
-        drawer.classList.add('is-open');
-        drawer.setAttribute('aria-hidden', 'false');
-        document.body.style.overflow = 'hidden';
-        body.innerHTML = '<div class="mp-mini-cart__loading">Cargando…</div>';
-        foot.style.display = 'none';
-
-        fetch(miniUrl, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
-            .then(r => r.json())
-            .then(renderData)
-            .catch(() => {
-                body.innerHTML = '<div class="mp-mini-cart__loading" style="color:#dc2626">No se pudo cargar el carrito</div>';
-            });
-    }
-
-    function close() {
-        drawer.classList.remove('is-open');
-        drawer.setAttribute('aria-hidden', 'true');
-        document.body.style.overflow = '';
-    }
-
-    navLink.addEventListener('click', function (e) {
-        e.preventDefault();
-        open();
-    });
-    closeBtn.addEventListener('click', close);
-    backdrop.addEventListener('click', close);
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && drawer.classList.contains('is-open')) close();
-    });
-
-    // Si otro componente añadió al carrito (quick-add de cards), abrir
-    // el drawer para feedback inmediato. Lo controlamos via un custom event.
-    window.addEventListener('mpCartChanged', function () {
-        if (drawer.classList.contains('is-open')) open(); // refresh
-    });
-
-    // Eliminar item del mini-cart con remocion local animada — SIN
-    // re-fetch ni spinner ("Cargando..."). El endpoint devuelve summary
-    // actualizado; con eso ajustamos total general y badge.
-    const updateBase = @json(url('/marketplace/cart')); // PATCH /marketplace/cart/{listing}
-    body.addEventListener('click', function (e) {
-        const btn = e.target.closest && e.target.closest('.js-mini-cart-remove');
-        if (!btn) return;
-        e.preventDefault();
-        e.stopPropagation();
-        // Clave de línea: "123" o "123-45" (producto + variante).
-        const listingId = String(btn.dataset.listingId || '');
-        if (!/^\d+(-\d+)?$/.test(listingId) || btn.disabled) return;
-        const lineEl  = btn.closest('.mp-mini-cart__line');
-        const storeEl = btn.closest('.mp-mini-cart__store');
-        btn.disabled = true;
-        if (lineEl) lineEl.classList.add('is-removing');
-
-        window.mpCsrfHeaders({
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-        })
-        .then(h => fetch(`${updateBase}/${listingId}`, {
-            method: 'PATCH',
-            headers: h,
-            credentials: 'same-origin',
-            body: JSON.stringify({ quantity: 0 }),
-        }))
-        .then(r => r.json())
-        .then(j => {
-            if (!j.success) {
-                btn.disabled = false;
-                if (lineEl) lineEl.classList.remove('is-removing');
-                return;
-            }
-            // Espera el fadeout del CSS (180ms) y elimina la linea.
-            setTimeout(() => {
-                if (lineEl) lineEl.remove();
-                // ¿Quedo el store sin lineas? Ocultarlo.
-                if (storeEl && !storeEl.querySelector('.mp-mini-cart__line')) {
-                    storeEl.remove();
-                }
-                // ¿Carrito vacio? Render empty.
-                const sum = j.summary || { count: 0, subtotal: 0 };
-                if ((sum.count || 0) === 0) {
-                    renderEmpty();
-                } else {
-                    // Actualiza total y count sin re-renderear todo.
-                    totalEl.textContent = window.mpMoney(sum.subtotal || 0);
-                    countEl.textContent = sum.count;
-                    // Recalcular subtotal del store (sumar lineas restantes).
-                    if (storeEl && storeEl.isConnected) {
-                        let storeSubtotal = 0;
-                        storeEl.querySelectorAll('.mp-mini-cart__line-total').forEach(el => {
-                            const v = parseFloat(el.textContent.replace(/[^\d.]/g, '')) || 0;
-                            storeSubtotal += v;
-                        });
-                        const head = storeEl.querySelector('.mp-mini-cart__store-head span:last-child');
-                        if (head) head.textContent = window.mpMoney(storeSubtotal);
-                    }
-                }
-                // Badge global del navbar.
-                if (window.mpCartBadgeUpdate) window.mpCartBadgeUpdate(sum);
-            }, 180);
-        })
-        .catch(() => {
-            btn.disabled = false;
-            if (lineEl) lineEl.classList.remove('is-removing');
-        });
-    });
-})();
-</script>
 
 @stack('scripts')
 
 {{-- ════════════════════════ AVATAR DROPDOWN (account menu) ════════════════════════
      Dropdown del avatar del comprador en el navbar. En mobile se
      convierte en bottom-sheet (overlay full width al pie). --}}
-<script>
-(function () {
-    const menu = document.getElementById('mpAccountMenu');
-    if (!menu) return;
-    const btn = document.getElementById('mpAccountMenuBtn');
-    const panel = menu.querySelector('.mp-acc-menu__panel');
-    function open()  { menu.classList.add('is-open');    btn.setAttribute('aria-expanded', 'true');  panel.setAttribute('aria-hidden', 'false'); }
-    function close() { menu.classList.remove('is-open'); btn.setAttribute('aria-expanded', 'false'); panel.setAttribute('aria-hidden', 'true');  }
-    btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        menu.classList.contains('is-open') ? close() : open();
-    });
-    document.addEventListener('click', function (e) {
-        if (!menu.contains(e.target)) close();
-    });
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') close();
-    });
-})();
-</script>
+
 
 @unless($isEmbed)
 @include('marketplace.partials.assistant')
-<script>
-// PWA — registrar service worker del marketplace. Scope acotado a
-// /marketplace para no pisar el SW del ecommerce del tenant (/sw.js).
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () {
-        navigator.serviceWorker.register('{{ asset('sw-marketplace.js') }}', { scope: '/marketplace' })
-            .catch(function (err) { console.warn('[PWA] SW registro fallo:', err); });
-    });
-}
-</script>
+
 {{-- Web Push: expone window.ebaemyEnablePush()/DisablePush() para botones.
      No pide permiso automáticamente (mala UX) — se llama desde un control. --}}
 <script src="{{ asset_v('js/push-marketplace.js') }}" defer></script>

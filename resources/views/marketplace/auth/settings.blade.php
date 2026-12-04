@@ -95,42 +95,5 @@
     </form>
 </div>
 
-@push('styles')
-<style>
-.mp-settings-wrap { max-width: 640px; margin: 32px auto 64px; padding: 0 16px; }
-.mp-settings-head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; }
-.mp-settings-back { color: #64748b; text-decoration: none; font-size: 13.5px; }
-.mp-settings-back:hover { color: #0c6b65; }
-.mp-settings-title { margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; }
 
-.mp-settings-note { padding: 12px 16px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; border-radius: 10px; font-size: 14px; margin-bottom: 16px; }
-.mp-settings-error { padding: 12px 14px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; font-size: 13.5px; margin-bottom: 16px; }
-
-.mp-settings-card {
-    background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
-    padding: 22px 22px 24px; margin-bottom: 16px;
-}
-.mp-settings-card h2 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: #0f172a; }
-.mp-settings-help { margin: 0 0 14px; font-size: 13px; color: #64748b; line-height: 1.5; }
-.mp-settings-label { display: block; font-size: 13px; font-weight: 600; color: #475569; margin: 12px 0 6px; }
-.mp-settings-input {
-    width: 100%; box-sizing: border-box;
-    padding: 11px 13px; font-size: 16px;   /* <16px: zoom en iOS */
-    border: 1.5px solid #e5e7eb; border-radius: 8px; background: #fff;
-    transition: border-color .12s, box-shadow .12s;
-}
-.mp-settings-input:focus { outline: none; border-color: #0c7c75; box-shadow: 0 0 0 3px rgba(15,138,130,.12); }
-.mp-settings-input--readonly { background: #f9fafb; color: #64748b; }
-.mp-settings-opts { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
-.mp-settings-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: #475569; cursor: pointer; user-select: none; }
-.mp-settings-check input { margin-top: 3px; }
-.mp-settings-submit {
-    width: 100%; padding: 14px 20px;
-    background: linear-gradient(135deg,#0c7c75,#0a6f68); color: #fff;
-    border: 0; border-radius: 10px;
-    font-size: 15px; font-weight: 700; cursor: pointer;
-}
-.mp-settings-submit:hover { filter: brightness(1.05); }
-</style>
-@endpush
 @endsection

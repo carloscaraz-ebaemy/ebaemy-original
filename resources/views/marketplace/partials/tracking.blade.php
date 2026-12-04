@@ -244,30 +244,6 @@
     </div>
 </div>
 <script>document.documentElement.classList.add('mp-consent-open');</script>
-<style>
-.mp-consent{
-    position:fixed; left:0; right:0; bottom:0; z-index:1080;
-    display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px;
-    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
-    background:#11211f; color:#eef6f5;
-    box-shadow:0 -6px 24px rgba(0,0,0,.28);
-    font-size:13px; line-height:1.4;
-}
-.mp-consent__text{ margin:0; flex:1 1 200px; min-width:0; }
-.mp-consent__text a{ color:#6fd3c9; text-decoration:underline; }
-.mp-consent__actions{ display:flex; gap:8px; flex:0 0 auto; margin-left:auto; }
-.mp-consent__btn{
-    flex:0 0 auto; min-height:44px; padding:0 14px;
-    border-radius:10px; border:0; cursor:pointer;
-    font-size:14px; font-weight:600;
-}
-.mp-consent__btn--ghost{ background:transparent; color:#cfe3e1; border:1px solid #3c5b57; }
-.mp-consent__btn--primary{ background:#0c7c75; color:#fff; }   /* #0f8a82 daba 4,21 con blanco */
-.mp-consent-open .mp-offers-fab{ display:none !important; }
-@media (min-width:600px){
-    .mp-consent{ flex-wrap:nowrap; justify-content:space-between; gap:18px; padding-left:16px; padding-right:16px; }
-    .mp-consent__btn{ padding:0 20px; }
-}
-</style>
+
 @endunless
 @endif

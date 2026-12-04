@@ -1,0 +1,2974 @@
+/* Generado desde las vistas del marketplace (2026-12-03): estilos que iban inline. */
+/* ── partials/listing-card-styles (línea 1) ── */
+/* ───────────── Paginador profesional (override de bootstrap-4 view) ───────────── */
+    .mp-pag {
+        display: flex; justify-content: center;
+        margin: 24px 0 16px;
+    }
+    .mp-pag nav { width: 100%; }
+    .mp-pag .pagination {
+        display: flex; flex-wrap: wrap; justify-content: center;
+        gap: 6px;
+        list-style: none;
+        margin: 0; padding: 0;
+    }
+    .mp-pag .page-item { margin: 0; }
+    .mp-pag .page-item .page-link,
+    .mp-pag .page-item span.page-link {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-width: 36px; height: 36px;
+        padding: 0 12px;
+        font-size: 13.5px; font-weight: 600;
+        color: #374151;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        text-decoration: none;
+        transition: background .15s, color .15s, border-color .15s, transform .15s;
+    }
+    .mp-pag .page-item .page-link:hover {
+        background: #f0fdfa;
+        border-color: var(--mp-primary, #0c7c75);
+        color: var(--mp-primary-dark, #0a6f68);
+        transform: translateY(-1px);
+    }
+    .mp-pag .page-item.active .page-link,
+    .mp-pag .page-item.active span.page-link {
+        background: linear-gradient(135deg, #0c7c75, #0a6f68);
+        border-color: transparent;
+        color: #fff;
+        box-shadow: 0 4px 10px -4px rgba(15,138,130,.45);
+    }
+    .mp-pag .page-item.disabled .page-link,
+    .mp-pag .page-item.disabled span.page-link {
+        background: #f9fafb;
+        color: #cbd5e1;
+        border-color: #f1f5f9;
+        cursor: not-allowed;
+    }
+    .mp-pag .page-link svg { width: 14px; height: 14px; }
+    .mp-pag p { display: none; }
+
+    @media (max-width: 480px) {
+        .mp-pag .pagination { gap: 4px; }
+        .mp-pag .page-item .page-link { min-width: 32px; height: 32px; padding: 0 9px; font-size: 12.5px; }
+    }
+
+    /* ───────────── Cards de producto modernas (SaaS 2026) ───────────── */
+    .mp-card {
+        position: relative;
+        background: #fff;
+        border: 1px solid #eef0f3;
+        border-radius: 14px;
+        overflow: hidden;
+        text-decoration: none;
+        display: flex; flex-direction: column;
+        transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .mp-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(15,138,130,.35);
+        box-shadow: 0 10px 24px -12px rgba(15,138,130,.22), 0 4px 10px -6px rgba(0,0,0,.06);
+    }
+    .mp-card-img {
+        position: relative;
+        aspect-ratio: 1 / 1;
+        background: #fff;
+        overflow: hidden;
+    }
+    .mp-card-img img { transition: transform .35s ease; }
+    .mp-card:hover .mp-card-img img { transform: scale(1.04); }
+
+    /* Hover-image: muestra la 2da foto al pasar el cursor */
+    /* Con el prefijo .mp-card-img: sin el, `.mp-card-img img { object-fit: cover }`
+       de marketplace.css (0,1,1) le ganaba a esta regla (0,1,0) y el `contain`
+       nunca llego a aplicarse — las cards recortaban la foto. */
+    .mp-card-img .mp-card-img-primary,
+    .mp-card-img .mp-card-img-secondary {
+        position: absolute; top: 0; left: 0;
+        width: 100%; height: 100%;
+        box-sizing: border-box;
+        padding: 8px;              /* aire alrededor: look premium, el producto no toca los bordes */
+        object-fit: contain;       /* era 'cover' (recortaba). 'contain' muestra la foto COMPLETA */
+        transition: opacity .25s ease, transform .35s ease;
+    }
+    .mp-card-img-secondary { opacity: 0; }
+    /* El cruce solo ocurre con data-secondary-ready: la 2da foto no se
+       descarga al pintar la pagina sino al primer acercamiento (lo hace
+       listing-card-script), y sin esta guarda el primer hover apagaria la
+       principal contra un hueco en blanco. */
+    .mp-card-img[data-has-secondary="1"][data-secondary-ready="1"]:hover .mp-card-img-primary { opacity: 0; }
+    .mp-card-img[data-has-secondary="1"][data-secondary-ready="1"]:hover .mp-card-img-secondary { opacity: 1; }
+
+    /* Shop name clickable */
+    .mp-card-shop-link {
+        cursor: pointer;
+        text-decoration: none;
+        transition: color .12s;
+    }
+    .mp-card-shop-link:hover {
+        color: var(--mp-primary, #10b981);
+        text-decoration: underline;
+    }
+
+    /* Pill "También en N tiendas" — feature de comparación. Click va a
+       /marketplace?q=<titulo> para que el comprador vea todas las opciones. */
+    /* «Envío gratis en Lima»: solo si la tienda lo confirmó (ShippingSummaryText::badge). */
+    .mp-card-ship {
+        display: inline-flex; align-items: center; gap: 4px; margin-top: 6px;
+        font-size: 11.5px; font-weight: 600; color: #15803d;
+        background: #f0fdf4; border-radius: 6px; padding: 2px 7px;
+    }
+    .mp-card-alsoin {
+        display: inline-flex; align-items: center; gap: 5px;
+        margin-top: 8px;
+        padding: 4px 9px 4px 7px;
+        font-size: 11.5px; line-height: 1.25; font-weight: 500;
+        color: #475569;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        text-decoration: none;
+        max-width: 100%;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        transition: background .15s, border-color .15s, color .15s;
+    }
+    .mp-card-alsoin svg {
+        width: 12px; height: 12px;
+        color: #94a3b8;
+        flex-shrink: 0;
+    }
+    .mp-card-alsoin strong {
+        color: #0f172a;
+        font-weight: 700;
+    }
+    .mp-card-alsoin:hover {
+        background: #ecfeff;
+        border-color: #67e8f9;
+        color: #0e7490;
+    }
+    .mp-card-alsoin:hover svg { color: #0891b2; }
+    /* Si en otra tienda está más barato, lo marcamos en verde para
+       generar una micro-señal de "puedes ahorrar". */
+    .mp-card-alsoin.is-cheaper {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #047857;
+    }
+    .mp-card-alsoin.is-cheaper svg { color: #10b981; }
+    .mp-card-alsoin.is-cheaper strong { color: #064e3b; }
+    .mp-card-alsoin.is-cheaper:hover {
+        background: #d1fae5;
+        border-color: #6ee7b7;
+    }
+
+    /* Sidebar: contador junto al nombre de la tienda */
+    .mp-filter-item .mp-filter-count {
+        float: right;
+        font-size: 11px;
+        color: var(--mp-muted, #5f7085);
+        background: rgba(0,0,0,.04);
+        padding: 1px 7px;
+        border-radius: 999px;
+        line-height: 1.4;
+    }
+    .mp-filter-item.is-active .mp-filter-count {
+        /* Era blanco sobre rgba(255,255,255,.25), o sea blanco sobre casi
+           blanco: 1,09 de contraste. El contador del filtro activo no se
+           podia leer — no es un matiz de accesibilidad, es que no se veia. */
+        background: rgba(15,138,130,.16);
+        color: #0e5e59;
+    }
+
+    /* Color dots en cards (estilo Falabella) */
+    .mp-card-colors {
+        display: flex; gap: 6px;
+        margin-top: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+    .mp-card-color-dot {
+        /* Resets para <button>: padding/font/appearance default arruinan
+           el dot circular si no se neutralizan. */
+        padding: 0; margin: 0; font: inherit;
+        -webkit-appearance: none; appearance: none;
+        width: 16px; height: 16px;
+        border-radius: 999px;
+        border: 1.5px solid #e5e7eb;
+        cursor: pointer;
+        transition: transform .12s, border-color .15s, box-shadow .15s;
+        flex-shrink: 0;
+        display: inline-block;
+        position: relative;
+        /* Sin overflow:hidden: recortaba también el ::after de 44x44 que
+           agranda el área táctil (2026-11-19). */
+        /* Bloquear el "tap highlight" gris/azul de iOS/Android para que
+           el feedback visual lo controle nuestro :active/.is-active. */
+        -webkit-tap-highlight-color: transparent;
+        /* touch-action:manipulation desactiva el delay de 300ms del
+           double-tap-to-zoom — el tap se procesa inmediato. */
+        touch-action: manipulation;
+    }
+    .mp-card-color-dot:hover {
+        border-color: #0a0e1a;
+        transform: scale(1.18);
+        box-shadow: 0 2px 6px -2px rgba(0,0,0,.18);
+    }
+    .mp-card-color-dot.is-active {
+        border-color: #10b981;
+        box-shadow: 0 0 0 2px rgba(16,185,129,.32);
+        transform: scale(1.12);
+    }
+    .mp-card-color-dot--img img {
+        width: 100%; height: 100%;
+        object-fit: cover;
+        display: block;
+        border-radius: 999px;
+    }
+    @media (max-width: 480px) {
+        .mp-card-color-dot { width: 14px; height: 14px; }
+    }
+
+    /* Variant dots/thumbs en cards (legacy fallback) */
+    .mp-card-variants {
+        display: flex; gap: 6px;   /* centros a >=24 px */
+        margin-top: 6px;
+        flex-wrap: wrap;
+    }
+    .mp-card-variant-dot {
+        /* Resets para <button> — ver .mp-card-color-dot. */
+        padding: 0; margin: 0; font: inherit;
+        -webkit-appearance: none; appearance: none;
+        /* 24 px: el mínimo de WCAG 2.2 (axe target-size). La card entera es
+           un role=link, así que el espacio alrededor no cuenta: el botón
+           mismo tiene que medir 24 (antes 20-22). */
+        width: 24px; height: 24px;
+        border-radius: 6px;
+        position: relative;   /* sin overflow:hidden: ver el ::after de abajo */
+        border: 1.5px solid #e5e7eb;
+        background: #f9fafb;
+        cursor: pointer;
+        transition: border-color .15s, transform .12s;
+        flex-shrink: 0;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+    }
+    .mp-card-variant-dot img {
+        width: 100%; height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform .15s;
+        border-radius: 4.5px;   /* el botón ya no recorta la foto */
+    }
+    .mp-card-variant-dot:hover {
+        border-color: var(--mp-primary, #0c7c75);
+        transform: scale(1.12);
+    }
+
+    /* Área táctil de 44x44 en los puntos de color y de variante sin agrandar
+       el dibujo (regla 2 de ebaemy-responsive; 2026-11-19): un ::after
+       invisible centrado recibe el toque. Los vecinos se solapan a medias y
+       gana el que va después en el DOM. */
+    .mp-card-color-dot::after,
+    .mp-card-variant-dot::after {
+        content: "";
+        position: absolute;
+        left: 50%; top: 50%;
+        width: 44px; height: 44px;
+        transform: translate(-50%, -50%);
+    }
+
+    /* Punto de color: el BOTÓN mide 24x24 (mínimo WCAG 2.2; la card es un
+       role=link y axe no cuenta el espacio de alrededor), pero el círculo
+       dibujado sigue de 16 px (14 en móvil): el color se pinta solo en la
+       caja de contenido y el aro va en un ::before. */
+    .mp-card-color-dot {
+        width: 24px; height: 24px; padding: 4px;
+        border: 0 !important;
+        background-clip: content-box !important;   /* el style="background:#hex" en línea lo reiniciaría */
+        box-shadow: none !important;
+        transform: none !important;
+    }
+    .mp-card-color-dot::before {
+        content: ""; position: absolute; inset: 4px;
+        border-radius: 999px; border: 1.5px solid #e5e7eb;
+        pointer-events: none;
+        transition: transform .12s, border-color .15s, box-shadow .15s;
+    }
+    .mp-card-color-dot:hover::before { border-color: #0a0e1a; transform: scale(1.18); box-shadow: 0 2px 6px -2px rgba(0,0,0,.18); }
+    .mp-card-color-dot.is-active::before { border-color: #10b981; box-shadow: 0 0 0 2px rgba(16,185,129,.32); transform: scale(1.12); }
+    @media (max-width: 480px) {
+        .mp-card-color-dot { width: 24px; height: 24px; padding: 5px; }
+        .mp-card-color-dot::before { inset: 5px; }
+    }
+
+    .mp-card-body { padding: 12px 12px 14px; }
+    .mp-card-price { font-size: 17px; font-weight: 800; color: #0a0e1a; }
+    .mp-card-price-prefix {
+        font-size: 11px; font-weight: 600;
+        color: #6b7280; text-transform: uppercase;
+        letter-spacing: .3px; margin-right: 4px;
+    }
+    .mp-card-price-old {
+        font-size: 12.5px; font-weight: 500;
+        /* Esta hoja se carga DESPUES de marketplace.css, asi que esta linea
+           pisaba el var(--mp-muted) que ya se habia corregido alli y el
+           precio tachado seguia en 2,53 de contraste. */
+        color: #5f7085; text-decoration: line-through;
+        margin-left: 6px;
+    }
+    .mp-badge--offer {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        color: #fff;
+        font-weight: 800;
+        letter-spacing: .3px;
+    }
+    /* Verificado: solo ícono en círculo (no tapa la imagen del producto). */
+    .mp-badge--verified {
+        padding: 0 !important;
+        width: 20px; height: 20px; min-width: 20px;
+        border-radius: 999px;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: #0ea5e9; color: #fff;
+        box-shadow: 0 2px 6px -2px rgba(2,132,199,.5);
+    }
+    .mp-badge--verified svg { width: 12px; height: 12px; }
+    .mp-badge--flash {
+        background: linear-gradient(135deg, #f97316, #ea580c);
+        color: #fff;
+        font-weight: 800;
+        letter-spacing: .3px;
+        animation: mp-flash-pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes mp-flash-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, .55); }
+        50%      { box-shadow: 0 0 0 5px rgba(249, 115, 22, 0); }
+    }
+
+    /* Badge "Cupn disponible" sobre la imagen — solo se inyecta via JS
+       cuando el user tiene cupn aplicable a esa tienda. */
+    .mp-card-coupon-badge {
+        position: absolute;
+        left: 8px;
+        bottom: 8px;
+        z-index: 4;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 9px;
+        background: linear-gradient(135deg, #fbbf24, #f59e0b);
+        color: #78350f;
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: .3px;
+        border-radius: 999px;
+        box-shadow: 0 2px 6px -1px rgba(245, 158, 11, .5);
+        line-height: 1.2;
+        pointer-events: none;
+        white-space: nowrap;
+    }
+    .mp-card-coupon-badge span { font-size: 10px; text-transform: uppercase; }
+    @media (max-width: 640px) {
+        .mp-card-coupon-badge { padding: 3px 7px; font-size: 10px; }
+        .mp-card-coupon-badge span { display: none; } /* solo emoji en mobile */
+    }
+
+
+    /* Grid 2 cols en móvil, 4-5 cols en desktop */
+    .mp-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 16px;
+    }
+    @media (max-width: 640px) {
+        .mp-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        /* Pasada de densidad de la card en móvil: textos, acciones y badges
+           ocupaban demasiado y dejaban poco producto por pantalla. */
+        .mp-card-body { padding: 9px 10px 11px; gap: 4px; }
+        .mp-card-title { font-size: 12.5px; line-height: 1.3; min-height: 2.6em; }
+        .mp-card-price { font-size: 15px; }
+        .mp-card-price-old { font-size: 12px; }
+        .mp-card-price-pct { font-size: 11px; padding: 1px 5px; }
+        /* Acciones más compactas (siguen siendo tappables). */
+        .mp-card-fav { width: 34px; height: 34px; top: 6px; right: 6px; }
+        .mp-card-fav svg, .mp-card-fav-icon { width: 16px; height: 16px; }
+        .mp-card-quickadd { width: 36px; height: 36px; }
+        .mp-card-quickadd svg { width: 18px; height: 18px; }
+        /* Badge superior más chico. */
+        .mp-card-badges { top: 6px; left: 6px; gap: 4px; }
+        .mp-badge { padding: 3px 7px; font-size: 11px; }
+        /* "Ahorras S/X": el chip -X% y el precio tachado ya comunican el
+           descuento. En móvil lo ocultamos para bajar altura y ruido. */
+        .mp-card-saving-line { display: none; }
+    }
+
+/* ── partials/shell-styles (línea 2) ── */
+/* ───────────── Botón trigger del mega menú ───────────── */
+    .mp-mega-toggle {
+        display: inline-flex; align-items: center; gap: 6px;
+        cursor: pointer; user-select: none;
+        white-space: nowrap;
+    }
+    .mp-mega-toggle__chev { transition: transform .2s; flex-shrink: 0; }
+    .mp-mega-toggle[aria-expanded="true"] .mp-mega-toggle__chev { transform: rotate(180deg); }
+
+    /* Mobile (<=640px): el boton "Categorias" come mucho ancho del
+       search bar (texto + chevron + padding ~110px). Lo compactamos
+       a solo el icono hamburguesa, manteniendo el tap target 44px
+       accesible. Asi el input de busqueda recupera ~80px. */
+    @media (max-width: 640px) {
+        .mp-mega-toggle {
+            padding: 0;
+            min-width: 44px; width: 44px;
+            justify-content: center;
+        }
+        .mp-mega-toggle__label,
+        .mp-mega-toggle__chev { display: none; }
+    }
+
+    /* ───────────── Panel desktop (mega menú) ───────────── */
+    /* ═══════════════════════ DRAWER 2-pane ═══════════════════════ */
+    .mp-cat-drawer {
+        position: fixed; inset: 0;
+        /* Por encima del modal (1300/1310) y del botón flotante (1200) de
+           Ofertas del día: abierto, el drawer es lo único que debe recibir
+           clics. */
+        z-index: 1350;
+        pointer-events: none;
+        visibility: hidden;
+    }
+    .mp-cat-drawer.is-open { pointer-events: auto; visibility: visible; }
+    .mp-cat-drawer__backdrop {
+        position: absolute; inset: 0;
+        background: rgba(15, 23, 42, .45);
+        opacity: 0;
+        transition: opacity .22s ease;
+    }
+    .mp-cat-drawer.is-open .mp-cat-drawer__backdrop { opacity: 1; }
+    .mp-cat-drawer__panel {
+        position: absolute;
+        /* El backdrop va DESPUÉS en el HTML: sin z-index se pintaba encima
+           del panel y en escritorio se comía los clics de las categorías. */
+        z-index: 1;
+        top: 0; left: 0; bottom: 0;
+        width: min(720px, 92vw);
+        max-width: 100vw;
+        background: #fff;
+        box-shadow: 8px 0 28px rgba(15,23,42,.18);
+        display: flex; flex-direction: column;
+        /* Critico: el container de panes en mobile usa
+           grid-template-columns:100% 100% (200% de ancho)
+           para el slide horizontal. Sin overflow:hidden el
+           segundo pane se desborda fuera del panel y se ve
+           "cortado" a la derecha del viewport. */
+        overflow: hidden;
+        transform: translateX(-105%);
+        transition: transform .28s cubic-bezier(.16,1,.3,1);
+    }
+    /* Wrapper full-viewport (forzado con dvw/dvh para iOS Safari
+       donde 100vh incluye barras del navegador). Garantiza que
+       el drawer cubra todo aun si position:fixed esta roto por
+       algun containing block raro en un ancestor. */
+    .mp-cat-drawer.is-open {
+        width: 100dvw; height: 100dvh;
+        top: 0; left: 0;
+    }
+    .mp-cat-drawer.is-open .mp-cat-drawer__panel { transform: translateX(0); }
+
+    /* Header */
+    .mp-cat-drawer__head {
+        display: flex; align-items: center; gap: 10px;
+        padding: 14px 18px;
+        border-bottom: 1px solid #e5e7eb;
+        flex-shrink: 0;
+    }
+    .mp-cat-drawer__title {
+        margin: 0; flex: 1;
+        font-size: 17px; font-weight: 700; color: #111827;
+    }
+    .mp-cat-drawer__back,
+    .mp-cat-drawer__close {
+        width: 38px; height: 38px;
+        background: transparent; border: 0; cursor: pointer;
+        border-radius: 999px;
+        color: #6b7280;
+        display: inline-flex; align-items: center; justify-content: center;
+        transition: background .12s;
+    }
+    .mp-cat-drawer__back:hover,
+    .mp-cat-drawer__close:hover { background: #f3f4f6; color: #111827; }
+
+    /* Panes container: 2 columnas en desktop, 1 + slide en mobile */
+    .mp-cat-drawer__panes {
+        flex: 1; min-height: 0;
+        display: grid;
+        grid-template-columns: 260px 1fr;
+    }
+
+    /* Lista de roots (izquierda) */
+    .mp-cat-drawer__roots {
+        list-style: none; margin: 0; padding: 8px 0;
+        overflow-y: auto;
+        background: #f9fafb;
+        border-right: 1px solid #e5e7eb;
+    }
+    .mp-cat-drawer__root {
+        display: flex; align-items: center; gap: 10px;
+        width: 100%; padding: 12px 16px;
+        background: transparent; border: 0; cursor: pointer;
+        font-size: 14px; font-weight: 500; color: #374151;
+        text-align: left;
+        transition: background .12s, color .12s;
+        min-height: 44px;
+    }
+    .mp-cat-drawer__root:hover {
+        background: #f3f4f6; color: #111827;
+    }
+    .mp-cat-drawer__root.is-active {
+        background: #fff;
+        color: var(--mp-primary-dark, #0c6b65);
+        font-weight: 700;
+        box-shadow: inset 3px 0 0 var(--mp-primary, #0c7c75);
+    }
+    .mp-cat-drawer__root-icon { font-size: 18px; line-height: 1; flex-shrink: 0; }
+    .mp-cat-drawer__root-name { flex: 1; }
+    .mp-cat-drawer__root-chev { color: #9ca3af; flex-shrink: 0; }
+    .mp-cat-drawer__root.is-active .mp-cat-drawer__root-chev { color: var(--mp-primary, #0c7c75); }
+
+    /* Panel de children (derecha) */
+    .mp-cat-drawer__children {
+        overflow-y: auto;
+        padding: 16px 20px 24px;
+    }
+    .mp-cat-drawer__child-pane { display: none; }
+    .mp-cat-drawer__child-pane.is-active { display: block; }
+
+    .mp-cat-drawer__child-all {
+        display: flex; align-items: center; gap: 10px;
+        padding: 11px 14px;
+        background: var(--mp-primary-soft, #e6f7f5);
+        color: var(--mp-primary-dark, #0c6b65);
+        border-radius: 10px;
+        font-size: 13.5px; font-weight: 600;
+        text-decoration: none;
+        margin-bottom: 14px;
+        min-height: 44px;
+    }
+    .mp-cat-drawer__child-all:hover { background: #d1fae5; }
+
+    .mp-cat-drawer__child-list {
+        list-style: none; margin: 0; padding: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 12px;
+    }
+    .mp-cat-drawer__child {
+        display: flex; align-items: center; gap: 8px;
+        padding: 10px 10px;
+        font-size: 13.5px; color: #374151;
+        text-decoration: none;
+        border-radius: 8px;
+        transition: background .12s, color .12s;
+        min-height: 40px;
+    }
+    .mp-cat-drawer__child:hover {
+        background: #f0fdfa; color: var(--mp-primary-dark);
+    }
+    .mp-cat-drawer__child-icon { font-size: 14px; flex-shrink: 0; }
+
+    /* Mobile (<700px): un solo panel a la vez, slide entre roots y children */
+    @media (max-width: 700px) {
+        /* Full-screen: 100dvw/100dvh para evitar el bug clasico
+           de iOS Safari donde 100vh incluye URL bar. !important
+           por si alguna regla anterior gano la cascada. */
+        .mp-cat-drawer__panel {
+            width: 100dvw !important;
+            max-width: 100dvw !important;
+            height: 100dvh;
+            box-shadow: none;
+        }
+        /* Backdrop no aporta nada cuando el panel cubre todo. */
+        .mp-cat-drawer__backdrop { display: none; }
+        .mp-cat-drawer__panes {
+            grid-template-columns: 100% 100%;
+            transform: translateX(0);
+            transition: transform .25s ease;
+        }
+        .mp-cat-drawer__panes.is-children-view {
+            transform: translateX(-100%);
+        }
+        .mp-cat-drawer__roots {
+            border-right: 0;
+        }
+        .mp-cat-drawer__root.is-active {
+            box-shadow: none;
+            background: #f3f4f6;
+        }
+        .mp-cat-drawer__child-list {
+            grid-template-columns: 1fr;
+        }
+        .mp-cat-drawer__child { font-size: 15px; padding: 12px 10px; }
+    }
+
+/* ── partials/shell-styles (línea 211) ── */
+.mp-trust-sticky--footer {
+        position: static !important;
+        background: #f9fafb;
+        border-top: 1px solid #e5e7eb;
+        border-bottom: 0;
+        padding: 18px 16px;
+    }
+    .mp-trust-sticky--footer .mp-trust-sticky-inner {
+        max-width: 1180px; margin: 0 auto;
+        display: flex; flex-wrap: wrap; justify-content: center;
+        gap: 18px 28px;
+    }
+    @media (max-width: 768px) {
+        .mp-trust-sticky--footer { padding: 14px 12px; }
+        .mp-trust-sticky--footer .mp-trust-sticky-inner { gap: 10px 18px; font-size: 12.5px; }
+    }
+
+/* ── partials/shell-styles (línea 230) ── */
+/* Pie sin huecos sueltos: el pie empezaba con 60px de margen gris y 48px de
+   franja oscura vacia antes del boletin, que es su primera pieza. El aire se
+   pasa a la rejilla de enlaces, que es donde hacia falta. */
+.mp-trust-sticky--footer { margin-bottom: 0; }
+.mp-trust-sticky--footer + .mp-footer { margin-top: 0; }
+.mp-footer:has(> .mp-footer-newsletter:first-child) { padding-top: 0; }
+.mp-footer:has(> .mp-footer-newsletter:first-child) > .mp-footer-grid { padding-top: 40px; }
+/* A 320px el buscador y el boletin se salian de la pantalla. */
+.mp-search-input-wrap { min-width: 0; }
+.mp-footer .mp-footer-newsletter__head { min-width: min(260px, 100%); }
+.mp-footer .mp-footer-newsletter__form { min-width: min(280px, 100%); }
+.mp-footer .mp-footer-newsletter__form input { min-width: 0; width: 0; flex: 1 1 0; }
+.mp-footer-newsletter {
+    background: linear-gradient(135deg, #0a6f68 0%, #1fb1a6 100%);
+    padding: 22px 16px;
+}
+.mp-footer-newsletter__inner {
+    max-width: 1180px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; gap: 16px;
+    align-items: center; justify-content: space-between;
+}
+.mp-footer-newsletter__head {
+    display: flex; align-items: center; gap: 12px;
+    color: #fff; flex: 1; min-width: 260px;
+}
+.mp-footer-newsletter__icon { font-size: 28px; line-height: 1; }
+.mp-footer-newsletter__head strong { display:block; font-size: 15px; font-weight: 700; }
+.mp-footer-newsletter__head small { display:block; font-size: 12px; opacity: .85; margin-top: 2px; }
+.mp-footer-newsletter__form { display: flex; gap: 6px; flex: 1; min-width: 280px; max-width: 450px; }
+.mp-footer-newsletter__form input {
+    flex: 1; padding: 10px 14px;
+    border: 0; border-radius: 8px 0 0 8px;
+    font-size: 14px; outline: 0;
+    background: #fff;
+}
+.mp-footer-newsletter__form button {
+    padding: 10px 20px;
+    background: #fbbf24; color: #1f2937;
+    border: 0; border-radius: 0 8px 8px 0;
+    font-weight: 700; font-size: 13.5px;
+    cursor: pointer; transition: background .12s;
+}
+.mp-footer-newsletter__form button:hover { background: #f59e0b; }
+.mp-footer-newsletter__msg {
+    flex-basis: 100%; font-size: 13px; color: #fff;
+    min-height: 18px; margin-top: 2px;
+}
+.mp-footer-newsletter__msg.is-ok    { color: #d1fae5; font-weight: 600; }
+.mp-footer-newsletter__msg.is-error { color: #fee2e2; font-weight: 600; }
+
+.mp-footer-trust { background: #1f2937; padding: 18px 16px; border-top: 1px solid #374151; }
+.mp-footer-trust__inner {
+    max-width: 1180px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; gap: 30px;
+    align-items: center; justify-content: space-between;
+}
+.mp-footer-trust__label {
+    font-size: 12px; font-weight: 700;
+    color: #9ca3af; text-transform: uppercase;
+    letter-spacing: .5px; margin-bottom: 6px;
+}
+.mp-footer-trust__items { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mp-footer-trust__pay {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 28px; padding: 0 4px;
+    background: #fff; border-radius: 5px;
+}
+.mp-footer-trust__badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px;
+    background: #064e3b; color: #d1fae5;
+    border: 1px solid #047857; border-radius: 6px;
+    font-size: 12px;
+}
+.mp-footer-trust__badge strong { color: #fff; font-weight: 700; }
+@media (max-width: 720px) {
+    .mp-footer-newsletter__inner { flex-direction: column; }
+    .mp-footer-trust__inner { flex-direction: column; gap: 14px; align-items: flex-start; }
+}
+
+/* ── partials/shell-styles (línea 312) ── */
+.mp-toast {
+        position: fixed;
+        bottom: 78px;
+        right: 16px;
+        z-index: 1100;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px;
+        max-width: 360px;
+        background: linear-gradient(135deg, #fffbeb, #fef3c7);
+        border: 1.5px solid #fbbf24;
+        border-radius: 14px;
+        box-shadow: 0 12px 32px -8px rgba(245, 158, 11, .35);
+        font-size: 13.5px;
+        color: #78350f;
+        line-height: 1.4;
+        animation: mpToastSlideIn .4s cubic-bezier(.32,.72,0,1);
+    }
+    .mp-toast.is-hiding { animation: mpToastSlideOut .35s ease forwards; }
+    @keyframes mpToastSlideIn {
+        from { transform: translateY(20px); opacity: 0; }
+        to   { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes mpToastSlideOut {
+        to { transform: translateY(20px); opacity: 0; }
+    }
+    .mp-toast__icon { font-size: 28px; flex-shrink: 0; line-height: 1; }
+    .mp-toast__body { flex: 1; }
+    .mp-toast__body strong { color: #92400e; font-weight: 800; }
+    .mp-toast__body small { color: #b45309; font-size: 11.5px; opacity: .85; }
+    .mp-toast__cta {
+        flex-shrink: 0;
+        background: #f59e0b;
+        color: #fff;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 12.5px;
+        text-decoration: none;
+        transition: background .15s;
+    }
+    .mp-toast__cta:hover { background: #d97706; color: #fff; }
+    .mp-toast__close {
+        background: transparent;
+        border: 0;
+        font-size: 22px;
+        line-height: 1;
+        color: #92400e;
+        opacity: .5;
+        cursor: pointer;
+        padding: 0 4px;
+    }
+    .mp-toast__close:hover { opacity: 1; }
+    @media (max-width: 640px) {
+        .mp-toast {
+            right: 8px;
+            left: 8px;
+            bottom: 78px;
+            max-width: none;
+        }
+    }
+
+/* ── partials/shell-styles (línea 377) ── */
+.mp-mini-cart {
+    position: fixed; inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+    visibility: hidden;
+}
+.mp-mini-cart.is-open { pointer-events: auto; visibility: visible; }
+.mp-mini-cart__backdrop {
+    position: absolute; inset: 0;
+    background: rgba(15, 23, 42, .45);
+    opacity: 0;
+    transition: opacity .25s ease;
+    /* Z-INDEX EXPLICITO: el backdrop esta declarado DESPUES del panel
+       en el DOM, lo que (sin z-index) lo renderia encima tapando los
+       botones (cerrar, eliminar). Lo mandamos atras. */
+    z-index: 1;
+}
+.mp-mini-cart.is-open .mp-mini-cart__backdrop { opacity: 1; }
+.mp-mini-cart__panel {
+    position: absolute;
+    background: #fff;
+    display: flex; flex-direction: column;
+    box-shadow: -8px 0 24px rgba(15, 23, 42, .15);
+    /* Desktop: slide-in desde la derecha */
+    top: 0; right: 0; bottom: 0;
+    width: min(420px, 92vw);
+    transform: translateX(105%);
+    transition: transform .28s cubic-bezier(.16,1,.3,1);
+    /* Por encima del backdrop para que close/eliminar reciban clicks. */
+    z-index: 2;
+}
+.mp-mini-cart.is-open .mp-mini-cart__panel { transform: translateX(0); }
+
+.mp-mini-cart__head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--mp-line, #e5e7eb);
+    flex-shrink: 0;
+}
+.mp-mini-cart__title {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 16px; font-weight: 700; color: var(--mp-ink, #111827);
+}
+.mp-mini-cart__count {
+    font-size: 11.5px; font-weight: 700;
+    background: var(--mp-primary, #0c7c75); color: #fff;
+    padding: 2px 8px; border-radius: 999px;
+    min-width: 24px; text-align: center;
+}
+.mp-mini-cart__close {
+    width: 36px; height: 36px; border: 0; background: transparent;
+    border-radius: 999px; cursor: pointer; color: #6b7280;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background .15s;
+}
+.mp-mini-cart__close:hover { background: #f3f4f6; color: #111827; }
+
+.mp-mini-cart__body {
+    flex: 1; overflow-y: auto;
+    padding: 8px 18px 12px;
+}
+.mp-mini-cart__coupon-hint {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 14px 14px 0;
+    padding: 12px 14px;
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    border: 1.5px solid #fbbf24;
+    border-radius: 12px;
+    text-decoration: none;
+    color: #78350f;
+    font-size: 13px;
+    line-height: 1.35;
+    transition: all .15s ease;
+    box-shadow: 0 2px 8px -2px rgba(245, 158, 11, .25);
+}
+.mp-mini-cart__coupon-hint:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px -2px rgba(245, 158, 11, .35);
+    border-color: #f59e0b;
+}
+.mp-mini-cart__coupon-hint-icon { font-size: 22px; line-height: 1; flex-shrink: 0; }
+.mp-mini-cart__coupon-hint-text { flex: 1; }
+.mp-mini-cart__coupon-hint-text strong { color: #92400e; font-weight: 800; }
+.mp-mini-cart__coupon-hint svg { flex-shrink: 0; opacity: .6; }
+
+.mp-mini-cart__loading {
+    text-align: center; padding: 40px 16px; color: #9ca3af; font-size: 14px;
+}
+.mp-mini-cart__empty {
+    text-align: center; padding: 48px 16px;
+}
+.mp-mini-cart__empty-icon {
+    font-size: 48px; opacity: .35;
+}
+.mp-mini-cart__empty h4 {
+    margin: 14px 0 6px; font-size: 16px; color: #111827;
+}
+.mp-mini-cart__empty p {
+    margin: 0 0 16px; font-size: 13px; color: #6b7280;
+}
+.mp-mini-cart__store {
+    margin-top: 16px;
+    border: 1px solid var(--mp-line, #e5e7eb);
+    border-radius: 10px;
+    overflow: hidden;
+}
+.mp-mini-cart__store-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px;
+    background: #f9fafb;
+    border-bottom: 1px solid var(--mp-line, #e5e7eb);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #4b5563;
+}
+.mp-mini-cart__store-logo {
+    width: 22px; height: 22px;
+    border-radius: 6px; object-fit: cover;
+    border: 1px solid var(--mp-line, #e5e7eb);
+    background: #fff;
+}
+.mp-mini-cart__store-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-mini-cart__line {
+    display: flex; gap: 10px;
+    padding: 10px 12px;
+    border-top: 1px solid #f3f4f6;
+}
+.mp-mini-cart__line:first-child { border-top: 0; }
+.mp-mini-cart__line-img {
+    width: 50px; height: 50px;
+    border-radius: 8px; flex-shrink: 0;
+    background: #f3f4f6;
+    object-fit: cover;
+}
+.mp-mini-cart__line-info { flex: 1; min-width: 0; font-size: 12.5px; }
+.mp-mini-cart__line-title {
+    color: #111827; font-weight: 500;
+    overflow: hidden; text-overflow: ellipsis;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    line-height: 1.35;
+}
+.mp-mini-cart__line-meta {
+    color: #6b7280; margin-top: 3px;
+}
+.mp-mini-cart__line-total {
+    font-weight: 700; color: var(--mp-primary-dark, #0c6b65);
+    font-size: 13px;
+    white-space: nowrap;
+}
+.mp-mini-cart__line-actions {
+    display: flex; flex-direction: column; align-items: flex-end;
+    gap: 6px; flex-shrink: 0;
+}
+.mp-mini-cart__line-remove {
+    width: 28px; height: 28px;
+    background: transparent; border: 0; cursor: pointer;
+    border-radius: 6px;
+    color: #94a3b8;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background .15s, color .15s;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    padding: 0;
+}
+.mp-mini-cart__line-remove:hover {
+    background: #fef2f2; color: #dc2626;
+}
+.mp-mini-cart__line-remove:disabled {
+    opacity: .4; cursor: wait;
+}
+/* Fadeout/slide al remover: NO refrescamos todo el panel, solo
+   animamos la linea y la quitamos del DOM. UX suave. */
+.mp-mini-cart__line {
+    transition: opacity .18s ease, max-height .2s ease, padding .2s ease, margin .2s ease;
+    overflow: hidden;
+    max-height: 200px;
+}
+.mp-mini-cart__line.is-removing {
+    opacity: 0;
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    pointer-events: none;
+}
+
+.mp-mini-cart__foot {
+    border-top: 1px solid var(--mp-line, #e5e7eb);
+    padding: 14px 18px calc(14px + env(safe-area-inset-bottom));
+    flex-shrink: 0;
+    background: #fff;
+}
+.mp-mini-cart__total {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px;
+    font-size: 14px; color: #6b7280;
+}
+.mp-mini-cart__total strong {
+    font-size: 19px; color: var(--mp-ink, #111827); font-weight: 800;
+}
+.mp-mini-cart__actions {
+    display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px;
+}
+.mp-mini-cart__btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 12px 12px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 13.5px;
+    text-decoration: none;
+    transition: background .15s, border-color .15s;
+    text-align: center;
+    min-height: 44px;
+}
+.mp-mini-cart__btn--ghost {
+    background: #fff; color: var(--mp-ink, #111827);
+    border: 1.5px solid var(--mp-line, #e5e7eb);
+}
+.mp-mini-cart__btn--ghost:hover { border-color: var(--mp-primary, #0c7c75); color: var(--mp-primary-dark); }
+.mp-mini-cart__btn--primary {
+    background: var(--mp-primary, #0c7c75); color: #fff;
+    border: 1.5px solid var(--mp-primary, #0c7c75);
+}
+.mp-mini-cart__btn--primary:hover { background: var(--mp-primary-dark, #0c6b65); }
+
+/* Mobile: drawer slide-up desde abajo, no desde la derecha */
+@media (max-width: 600px) {
+    .mp-mini-cart__panel {
+        top: auto;
+        left: 0; right: 0; bottom: 0;
+        width: 100%;
+        max-height: 88vh;
+        border-radius: 16px 16px 0 0;
+        transform: translateY(105%);
+    }
+    .mp-mini-cart.is-open .mp-mini-cart__panel { transform: translateY(0); }
+    .mp-mini-cart__head {
+        padding: 14px 16px;
+        position: relative;
+    }
+    /* Pull-handle visual indicator */
+    .mp-mini-cart__head::before {
+        content: '';
+        position: absolute;
+        top: 6px; left: 50%;
+        transform: translateX(-50%);
+        width: 40px; height: 4px;
+        background: #d1d5db;
+        border-radius: 999px;
+    }
+}
+
+/* ── partials/shell-styles (línea 634) ── */
+.mp-acc-menu { position: relative; }
+.mp-acc-menu__btn {
+    background: transparent; border: 0; cursor: pointer;
+    padding: 6px 10px 6px 6px;
+    display: inline-flex; align-items: center; gap: 8px;
+    color: var(--mp-ink, #111827); font-weight: 600; font-size: 14px;
+    border-radius: 999px;
+    transition: background .15s;
+    -webkit-tap-highlight-color: transparent;
+}
+.mp-acc-menu__btn:hover { background: var(--mp-line-soft, #f1f5f9); }
+.mp-acc-menu__chev { color: #94a3b8; transition: transform .15s; flex-shrink: 0; }
+.mp-acc-menu.is-open .mp-acc-menu__chev { transform: rotate(180deg); }
+.mp-acc-avatar {
+    width: 30px; height: 30px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #0c7c75, #0a6f68);
+    color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    flex-shrink: 0;
+}
+.mp-acc-avatar--lg { width: 42px; height: 42px; font-size: 16px; }
+
+.mp-acc-menu__panel {
+    position: absolute; top: calc(100% + 8px); right: 0;
+    min-width: 240px;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px -8px rgba(15,23,42,.18);
+    padding: 6px;
+    z-index: 1050;
+    opacity: 0; visibility: hidden;
+    transform: translateY(-4px);
+    transition: opacity .15s, transform .15s, visibility .15s;
+}
+.mp-acc-menu.is-open .mp-acc-menu__panel {
+    opacity: 1; visibility: visible; transform: translateY(0);
+}
+.mp-acc-menu__head {
+    display: flex; gap: 12px; align-items: center;
+    padding: 12px 12px 14px;
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: 6px;
+}
+.mp-acc-menu__head-info { display: flex; flex-direction: column; min-width: 0; }
+.mp-acc-menu__head-info strong { font-size: 14px; color: #0f172a; }
+.mp-acc-menu__head-info span { font-size: 12.5px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.mp-acc-menu__panel a,
+.mp-acc-menu__logout {
+    display: block; width: 100%;
+    padding: 10px 12px;
+    font-size: 14px; color: #0f172a; font-weight: 500;
+    text-decoration: none;
+    border-radius: 8px;
+    text-align: left;
+    background: transparent; border: 0; cursor: pointer;
+    transition: background .12s;
+}
+.mp-acc-menu__panel a:hover { background: #f0fdfa; color: #0c6b65; }
+.mp-acc-menu__logout {
+    margin-top: 4px;
+    border-top: 1px solid #f1f5f9;
+    color: #b91c1c; font-weight: 600;
+}
+.mp-acc-menu__logout:hover { background: #fef2f2; }
+
+/* Mobile: dropdown se vuelve bottom-sheet con backdrop */
+@media (max-width: 640px) {
+    .mp-acc-menu.is-open::before {
+        content: '';
+        position: fixed; inset: 0;
+        background: rgba(15,23,42,.45);
+        z-index: 1049;
+    }
+    .mp-acc-menu__panel {
+        position: fixed;
+        top: auto; right: 0; left: 0; bottom: 0;
+        min-width: 0;
+        border-radius: 16px 16px 0 0;
+        padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+        transform: translateY(100%);
+        transition: transform .25s ease, visibility .25s, opacity .25s;
+    }
+    .mp-acc-menu.is-open .mp-acc-menu__panel { transform: translateY(0); }
+    .mp-acc-menu__head { padding: 14px 8px 16px; }
+    .mp-acc-menu__panel a,
+    .mp-acc-menu__logout { padding: 14px 12px; font-size: 15px; }
+}
+
+/* ── partials/daily-offers-styles (línea 5) ── */
+.mp-offers-block { padding: 16px 0 8px; }
+    .mp-offers-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:12px; flex-wrap: wrap; }
+    .mp-offers-head__title-wrap { min-width: 0; flex: 1; }
+    .mp-offers-head__actions { display: inline-flex; gap: 8px; align-items: center; flex-shrink: 0; }
+    .mp-offers-title { margin:0; font-size:18px; font-weight:800; color:#0a0e1a; }
+    .mp-offers-sub { margin:2px 0 0; font-size:12.5px; color:#555c69; }   /* #6b7280 sobre #f4f6f9 daba 4,46 */
+    .mp-offers-cta { font-size:13px; font-weight:700; color:#bf1b1b; text-decoration:none; white-space:nowrap; }   /* #dc2626 sobre #f4f6f9 daba 4,46 */
+    .mp-offers-cta:hover { text-decoration:underline; }
+
+    /* Flechas nav del carrusel (desktop). Mobile: ocultas, swipe nativo. */
+    .mp-offers-nav-btn {
+        width: 32px; height: 32px;
+        border-radius: 999px;
+        border: 1.5px solid var(--mp-line, #e5e7eb);
+        background: #fff;
+        color: #0a0e1a;
+        cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        transition: border-color .15s, color .15s, background .15s, transform .12s;
+    }
+    .mp-offers-nav-btn:hover { border-color: #dc2626; color: #dc2626; }
+    .mp-offers-nav-btn:active { transform: scale(.94); }
+    .mp-offers-nav-btn:disabled { opacity: .35; cursor: not-allowed; }
+    @media (max-width: 700px) {
+        .mp-offers-nav-btn { display: none; }
+    }
+
+    /* Boton collapse/expand */
+    .mp-offers-collapse-btn {
+        width: 32px; height: 32px;
+        border-radius: 999px;
+        border: 1.5px solid var(--mp-line, #e5e7eb);
+        background: #fff;
+        color: #6b7280;
+        cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        transition: border-color .15s, color .15s, background .15s;
+    }
+    .mp-offers-collapse-btn:hover { border-color: #6b7280; color: #0a0e1a; }
+    .mp-offers-collapse-icon { transition: transform .25s; }
+    .mp-offers-collapse-btn[aria-expanded="false"] .mp-offers-collapse-icon {
+        transform: rotate(-90deg);
+    }
+
+    /* Body collapsable con animacion */
+    .mp-offers-body {
+        transition: max-height .35s ease, opacity .25s ease;
+        max-height: 480px;
+        overflow: hidden;
+    }
+    .mp-offers-body.is-collapsed {
+        max-height: 0;
+        opacity: 0;
+        margin-top: 0;
+    }
+    .mp-offers-rail-wrap { position: relative; }
+    .mp-offers-rail {
+        display:flex; gap:14px;
+        overflow-x:auto; scroll-behavior:smooth;
+        /* El snap se activa DESPUES de `load`, con la clase .is-snappy.
+           Un contenedor con scroll-snap-type:x mandatory se re-encaja solo
+           cuando su contenido termina de asentarse, y eso cuenta como un
+           scroll del usuario: Chrome deja de registrar candidatos a LCP en
+           el primer scroll. Medido el 2026-10-08 en escritorio, el
+           NotifyScroll caia en 1362 ms, treinta milisegundos ANTES del
+           primer pintado de imagen, y la pagina acababa sin LCP — con la
+           metrica sin medir, PageSpeed devuelve la puntuacion entera nula.
+           Las paginas sin este carril median 97. */
+        padding:4px 2px 14px;
+        scrollbar-width:none;            /* Firefox */
+        -ms-overflow-style:none;         /* IE/Edge antiguo */
+    }
+    .mp-offers-rail.is-snappy { scroll-snap-type:x mandatory; }
+    .mp-offers-rail::-webkit-scrollbar { width:0; height:0; display:none; }  /* Chrome/Safari */
+    .mp-offer-card {
+        flex:0 0 auto; scroll-snap-align:start;
+        width:200px;
+        background:#fff; border:1px solid #f1f5f9; border-radius:14px;
+        text-decoration:none; color:inherit;
+        overflow:hidden;
+        transition: transform .18s, box-shadow .18s, border-color .18s;
+    }
+    .mp-offer-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(220,38,38,.35);
+        box-shadow: 0 10px 22px -12px rgba(220,38,38,.22);
+    }
+    .mp-offer-card__img { position:relative; aspect-ratio:1/1; background:#f7f9fb; overflow:hidden; }
+    .mp-offer-card__img img { width:100%; height:100%; object-fit:cover; transition:transform .35s; }
+    .mp-offer-card:hover .mp-offer-card__img img { transform:scale(1.04); }
+    .mp-offer-card__noimg { display:flex; align-items:center; justify-content:center; height:100%; color:#9ca3af; font-size:12px; }
+    .mp-offer-card__pct {
+        position:absolute; top:8px; left:8px;
+        background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff;
+        font-size:12px; font-weight:800; letter-spacing:.3px;
+        padding:3px 8px; border-radius:999px;
+        box-shadow: 0 4px 8px -4px rgba(220,38,38,.45);
+    }
+    .mp-offer-card__timer {
+        position:absolute; bottom:8px; right:8px;
+        display:inline-flex; align-items:center;
+        background:rgba(15,23,42,.85); color:#fff;
+        font-size:12px; font-weight:600;
+        padding:3px 8px; border-radius:999px;
+        backdrop-filter: blur(4px);
+    }
+    .mp-offer-card__body { padding:10px 12px 12px; }
+    .mp-offer-card__title {
+        margin:0 0 6px; font-size:13px; font-weight:600; color:#1f2937;
+        line-height:1.3;
+        display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+        overflow:hidden;
+        min-height: 34px;
+    }
+    .mp-offer-card__price-row { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+    .mp-offer-card__price { font-size:16px; font-weight:800; color:#dc2626; }
+    .mp-offer-card__old { font-size:12px; color:#6b7280; text-decoration:line-through; }   /* #9ca3af sobre blanco daba 2,54 */
+    .mp-offer-card__shop { margin-top:4px; font-size:12px; color:#6b7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    @media (max-width: 640px) {
+        .mp-offer-card { width: 160px; }
+        .mp-offers-title { font-size:16px; }
+        .mp-offers-sub { display: none; }
+    }
+
+    /* ── Modal de ofertas ──
+       Escritorio: diálogo centrado, auto-abierto 1×/sesión (el bloque inline
+       sigue visible debajo). Móvil: bottom-sheet + FAB, bloque inline oculto. */
+    .mp-offers-fab { display: none; }
+    .mp-offers-modal { display: none; }
+    .mp-offers-modal.is-open { display: block; }
+    .mp-offers-modal__backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 1300; }
+    .mp-offers-modal__panel {
+        position: fixed; z-index: 1310;
+        left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: min(680px, 92vw); max-height: 80vh;
+        background: #fff; border-radius: 18px; padding: 18px;
+        display: flex; flex-direction: column;
+        box-shadow: 0 24px 60px -12px rgba(15,23,42,.4);
+        animation: mpOffersPop .22s ease;
+    }
+    @keyframes mpOffersPop {
+        from { opacity: 0; transform: translate(-50%, -48%) scale(.97); }
+        to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    .mp-offers-modal__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .mp-offers-modal__title { margin: 0; font-size: 18px; font-weight: 800; color: #0a0e1a; }
+    .mp-offers-modal__close { border: none; background: #f3f4f6; width: 32px; height: 32px; border-radius: 999px; font-size: 15px; cursor: pointer; color: #374151; }
+    .mp-offers-modal__body { overflow-y: auto; }
+    .mp-offers-modal__body .mp-offers-rail { padding-bottom: 6px; }
+    .mp-offers-modal__all { display: block; text-align: center; margin-top: 10px; padding-top: 8px; font-size: 13px; font-weight: 700; color: #dc2626; text-decoration: none; border-top: 1px solid #f1f5f9; }
+
+    @media (max-width: 700px) {
+        /* La fila inline se oculta en móvil; el modal vive como bottom-sheet. */
+        .mp-offers-block { display: none; }
+
+        .mp-offers-fab {
+            display: inline-flex; align-items: center; gap: 6px;
+            position: fixed; left: 14px; bottom: 80px; z-index: 1200;
+            background: linear-gradient(135deg,#ef4444,#dc2626); color:#fff;
+            border: none; border-radius: 999px; padding: 0 16px; min-height: 44px;
+            font-size: 13px; font-weight: 800;
+            box-shadow: 0 8px 20px -6px rgba(220,38,38,.55); cursor: pointer;
+        }
+        .mp-offers-fab:active { transform: scale(.96); }
+
+        .mp-offers-modal__panel {
+            left: 0; right: 0; top: auto; bottom: 0; transform: none;
+            width: auto; max-height: 84vh; max-height: min(84vh, calc(100dvh - 140px)); /* deja a la vista el header */
+            border-radius: 18px 18px 0 0;
+            padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+            box-shadow: none;
+            animation: mpOffersUp .28s ease;
+        }
+        @keyframes mpOffersUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    }
+
+/* ── index (línea 140) ── */
+.mp-coupons-expiring-banner {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 14px;
+        padding: 12px 16px;
+        background: linear-gradient(90deg, #fff7ed 0%, #fef3c7 100%);
+        border: 1.5px solid #f59e0b;
+        border-radius: 12px;
+        text-decoration: none;
+        color: #78350f;
+        font-size: 13.5px;
+        line-height: 1.4;
+        transition: all .15s ease;
+        box-shadow: 0 2px 8px -2px rgba(245, 158, 11, .25);
+    }
+    .mp-coupons-expiring-banner:hover {
+        color: #78350f;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 14px -2px rgba(245, 158, 11, .4);
+    }
+    .mp-coupons-expiring-banner__icon { font-size: 24px; line-height: 1; flex-shrink: 0; }
+    .mp-coupons-expiring-banner__body { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .mp-coupons-expiring-banner__body strong { color: #92400e; font-weight: 800; }
+    .mp-coupons-expiring-banner__list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mp-coupons-expiring-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #fff;
+        border: 1px solid #fcd34d;
+        border-radius: 8px;
+        padding: 3px 8px;
+        font-size: 11.5px;
+    }
+    .mp-coupons-expiring-pill code {
+        font-family: 'SF Mono', Menlo, Consolas, monospace;
+        color: #92400e;
+        font-weight: 700;
+        background: transparent;
+        padding: 0;
+        letter-spacing: .03em;
+    }
+    .mp-coupons-expiring-pill em {
+        font-style: normal;
+        color: #b45309;
+        font-weight: 800;
+    }
+    .mp-coupons-expiring-pill small {
+        background: #fef3c7;
+        color: #78350f;
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-size: 10px;
+        font-weight: 700;
+    }
+    .mp-coupons-expiring-banner__arrow { font-size: 20px; flex-shrink: 0; color: #b45309; }
+    @media (max-width: 640px) {
+        .mp-coupons-expiring-banner { flex-wrap: wrap; }
+        .mp-coupons-expiring-banner__icon { font-size: 20px; }
+    }
+
+/* ── index (línea 216) ── */
+.mp-offers-urgency-banner {
+        display: flex; align-items: center; gap: 10px;
+        padding: 12px 16px;
+        background: linear-gradient(90deg, #fef2f2 0%, #fff7ed 100%);
+        border: 1px solid #fecaca;
+        border-radius: 12px;
+        margin-bottom: 14px;
+        font-size: 14px;
+        color: #7f1d1d;
+        line-height: 1.4;
+    }
+    .mp-offers-urgency-banner__icon { font-size: 20px; flex-shrink: 0; }
+    .mp-offers-urgency-banner__text { flex: 1; }
+    .mp-offers-urgency-banner__countdown {
+        font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+        font-weight: 700; color: #dc2626;
+        padding: 1px 8px;
+        background: rgba(220,38,38,.1);
+        border-radius: 6px;
+        white-space: nowrap;
+    }
+    @media (max-width: 600px) {
+        .mp-offers-urgency-banner { font-size: 12.5px; padding: 10px 12px; gap: 8px; }
+        .mp-offers-urgency-banner__icon { font-size: 18px; }
+    }
+
+/* ── index (línea 298) ── */
+.mp-bulk-toggle-row {
+        display: flex; align-items: center; gap: 12px;
+        margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .mp-bulk-toggle {
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 9px 16px;
+        background: #fff;
+        border: 1.5px solid var(--mp-primary, #0c7c75);
+        color: var(--mp-primary-dark, #0c6b65);
+        border-radius: 999px;
+        font-size: 13.5px; font-weight: 700;
+        cursor: pointer;
+        transition: background .15s, color .15s;
+    }
+    .mp-bulk-toggle:hover { background: var(--mp-primary-soft, #e6f7f5); }
+    .mp-bulk-toggle[aria-pressed="true"] {
+        background: var(--mp-primary, #0c7c75); color: #fff;
+    }
+    .mp-bulk-toggle-hint { font-size: 12.5px; color: #6b7280; }
+    @media (max-width: 600px) { .mp-bulk-toggle-hint { display: none; } }
+
+    /* Cards en modo seleccion: checkbox visible top-left, fondo highlight si elegido */
+    .mp-bulk-mode .mp-card { position: relative; }
+    .mp-bulk-mode .mp-card::before {
+        content: '';
+        position: absolute; top: 10px; left: 10px;
+        width: 26px; height: 26px;
+        background: #fff;
+        border: 2px solid var(--mp-line, #e5e7eb);
+        border-radius: 6px;
+        z-index: 5;
+        transition: background .15s, border-color .15s;
+    }
+    .mp-bulk-mode .mp-card.is-bulk-selected::before {
+        background: var(--mp-primary, #0c7c75);
+        border-color: var(--mp-primary, #0c7c75);
+    }
+    .mp-bulk-mode .mp-card.is-bulk-selected::after {
+        content: '';
+        position: absolute; top: 13px; left: 16px;
+        width: 6px; height: 12px;
+        border: solid #fff;
+        border-width: 0 2.5px 2.5px 0;
+        transform: rotate(45deg);
+        z-index: 6;
+    }
+    .mp-bulk-mode .mp-card.is-bulk-selected {
+        border-color: var(--mp-primary, #0c7c75);
+        box-shadow: 0 0 0 2px var(--mp-primary-soft, #e6f7f5);
+    }
+    /* En modo seleccion, click en el card NO navega — selecciona/deselecciona */
+    .mp-bulk-mode .mp-card { cursor: pointer; }
+    /* Boton + del card oculto en modo seleccion (evita confusion) */
+    .mp-bulk-mode .mp-card-quickadd { display: none !important; }
+
+    /* Sticky bar */
+    .mp-bulk-bar {
+        position: fixed;
+        left: 0; right: 0; bottom: 0;
+        background: #fff;
+        border-top: 1px solid var(--mp-line, #e5e7eb);
+        box-shadow: 0 -8px 24px rgba(15, 23, 42, .12);
+        padding: 14px 18px calc(14px + env(safe-area-inset-bottom));
+        z-index: 200;
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+    }
+    .mp-bulk-bar__info { font-size: 14px; color: var(--mp-ink, #111827); }
+    .mp-bulk-bar__info strong { font-weight: 700; color: var(--mp-primary-dark, #0c6b65); }
+    .mp-bulk-bar__savings { color: #16a34a; margin-left: 6px; }
+    .mp-bulk-bar__savings strong { color: #16a34a; }
+    .mp-bulk-bar__actions { display: inline-flex; gap: 10px; align-items: center; }
+    .mp-bulk-bar__clear {
+        background: transparent; border: 0; color: #6b7280;
+        font-size: 13px; cursor: pointer;
+        padding: 8px 10px;
+    }
+    .mp-bulk-bar__clear:hover { color: var(--mp-ink); }
+    .mp-bulk-bar__add {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 12px 22px;
+        background: var(--mp-primary, #0c7c75); color: #fff;
+        border: 0; border-radius: 10px;
+        font-weight: 700; font-size: 14px;
+        cursor: pointer;
+        transition: background .15s;
+        min-height: 44px;
+    }
+    .mp-bulk-bar__add:hover { background: var(--mp-primary-dark, #0c6b65); }
+    .mp-bulk-bar__add-total { opacity: .85; font-weight: 600; }
+    @media (max-width: 600px) {
+        .mp-bulk-bar { padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); gap: 10px; }
+        .mp-bulk-bar__info { font-size: 13px; flex: 1 1 100%; }
+        .mp-bulk-bar__actions { flex: 1; justify-content: flex-end; }
+        .mp-bulk-bar__add { padding: 12px 16px; }
+    }
+
+/* ── index (línea 1111) ── */
+/* Filtro «Tienda» compacto (fase 1): un select nativo; 16px para que iOS
+       no haga zoom y 44px de alto para el dedo. */
+    .mp-shop-select {
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 10px;
+        font-size: 16px;
+        border: 1px solid var(--mp-border, #e5e7eb);
+        border-radius: 10px;
+        background: var(--mp-surface, #fff);
+        color: inherit;
+    }
+
+    /* Aviso de busqueda corregida por errata */
+    .mp-rescued {
+        margin: 0 0 12px;
+        padding: 10px 14px;
+        background: #f0fdfa;
+        border: 1px solid #99f6e4;
+        border-left: 3px solid var(--mp-primary, #0c7c75);
+        border-radius: 10px;
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: #134e4a;
+    }
+    .mp-rescued strong { color: var(--mp-primary-dark, #0b6b65); }
+    .mp-rescued a {
+        color: var(--mp-primary-dark, #0b6b65);
+        font-weight: 600;
+        text-decoration: underline;
+        /* Zona de toque comoda en movil sin romper la linea de texto. */
+        display: inline-block;
+        padding: 2px 0;
+    }
+
+    /* ───────────── Barra superior mobile [Ordenar][Filtros] ─────────────
+       Solo visible en mobile (<=768px). En desktop el ordenar vive en
+       .mp-toolbar (lado derecho) y los filtros estn en el sidebar.
+    */
+    .mp-mobile-topbar { display: none; }
+    @media (max-width: 768px) {
+        /* Barra Ordenar+Filtros: ya NO ocupa una fila fija al inicio. Sale del
+           flujo (fixed) y aparece pegada justo debajo del header sticky solo
+           al hacer scroll hacia abajo. El JS fija el `top` según la altura
+           real del .mp-nav; z-index < nav (50) para que se deslice oculta
+           detrás del header cuando está retraída. */
+        .mp-mobile-topbar {
+            display: flex;
+            gap: 8px;
+            position: fixed;
+            left: 0; right: 0; top: 0;
+            z-index: 45;
+            margin: 0;
+            padding: 8px clamp(12px, 3vw, 24px);
+            background: rgba(255,255,255,.97);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border-bottom: 1px solid #e5e7eb;
+            box-shadow: 0 6px 16px -10px rgba(0,0,0,.18);
+            transform: translateY(-120%);
+            transition: transform .25s ease;
+            pointer-events: none;
+        }
+        .mp-mobile-topbar.is-stuck {
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+        .mp-mobile-topbar__btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 38px;
+            padding: 0 14px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #fff;
+            color: #1f2937;
+            font-weight: 600;
+            font-size: 13.5px;
+            cursor: pointer;
+            transition: background-color .15s ease, border-color .15s ease;
+        }
+        .mp-mobile-topbar__btn:hover,
+        .mp-mobile-topbar__btn:focus {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+        .mp-mobile-topbar__btn--sort {
+            position: relative;
+            padding: 0 10px 0 14px;
+        }
+        /* El <select> nativo se superpone invisible sobre el label para
+           que en mobile abra el picker nativo (mejor UX que custom dropdown). */
+        .mp-mobile-topbar__btn--sort select {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            background: transparent;
+            color: transparent;
+            font-size: 13.5px;
+            appearance: none;
+            -webkit-appearance: none;
+            cursor: pointer;
+        }
+        .mp-mobile-topbar__btn--sort select option { color: #1f2937; }
+        .mp-mobile-topbar__sort { flex: 1; margin: 0; }
+        /* En mobile, ocultar el sort de .mp-toolbar (duplicara con el de arriba). */
+        .mp-toolbar > form { display: none !important; }
+    }
+
+    /* ───────────── Sticky bottom bar móvil con carrito + filtros ───────────── */
+    .mp-mobile-actionbar {
+        display: none;
+        position: fixed; left: 0; right: 0; bottom: 0;
+        z-index: 60;
+        background: rgba(255,255,255,.97);
+        backdrop-filter: blur(8px);
+        border-top: 1px solid #e5e7eb;
+        padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+        gap: 8px;
+        box-shadow: 0 -6px 20px -10px rgba(0,0,0,.12);
+    }
+    .mp-mobile-actionbar .mp-mab-btn {
+        flex: 1;
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        padding: 11px 12px;
+        border-radius: 999px;
+        font-size: 13px; font-weight: 700;
+        text-decoration: none;
+        border: 1px solid #e5e7eb;
+        background: #fff; color: #1f2937;
+    }
+    .mp-mobile-actionbar .mp-mab-btn--primary {
+        background: linear-gradient(135deg, #0c7c75, #0a6f68);
+        color: #fff; border-color: transparent;
+    }
+    /* Botn full-width cuando es el nico del sticky (Carrito solo) */
+    .mp-mobile-actionbar .mp-mab-btn--full { flex: 1 1 100%; }
+    .mp-mab-count { font-weight: 800; }
+    .mp-mab-total { margin-left: auto; font-weight: 800; opacity: .95; }
+
+    /* Estilos del bottom sheet del producto extrados a
+       marketplace.partials.product-sheet  funciona en todas las vistas. */
+
+    @media (max-width: 768px) {
+        /* La barra de carrito SOLO aparece cuando hay productos (JS agrega
+           .is-visible). Antes estaba siempre visible y se vea poco profesional. */
+        .mp-mobile-actionbar.is-visible { display: flex; }
+        body.mp-cartbar-on { padding-bottom: 64px; } /* espacio solo cuando hay barra */
+    }
+
+    /* ───────────── Filtros como modal en móvil (overlay) ───────────── */
+    @media (max-width: 768px) {
+        .mp-filters-card.is-open {
+            position: fixed !important;
+            inset: 0;
+            z-index: 70;
+            background: #fff;
+            overflow-y: auto;
+            border-radius: 0;
+            padding: 16px;
+            margin: 0;
+        }
+        .mp-filters-card { display: none; }
+        .mp-filters-card.is-open { display: block; }
+    }
+
+/* ── index (línea 1317) ── */
+/* ── Filtro Tiendas mejorado (sidebar marketplace) ── */
+.mp-filter-label--with-action { display:flex; justify-content:space-between; align-items:center; }
+.mp-shop-search {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--mp-line);
+    border-radius: 6px;
+    font-size: 12.5px;
+    margin-bottom: 8px;
+    outline: 0;
+}
+.mp-shop-search:focus { border-color: var(--mp-primary); }
+.mp-shop-list { max-height: 320px; overflow-y: auto; }
+.mp-shop-list::-webkit-scrollbar { width: 4px; }
+.mp-shop-list::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 2px; }
+.mp-shop-item {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px !important;
+    border-radius: 6px;
+    transition: background .12s;
+}
+.mp-shop-item:hover { background: rgba(15,138,130,.05); }
+.mp-shop-item.is-active { background: rgba(15,138,130,.10); font-weight: 600; }
+.mp-shop-logo {
+    width: 24px; height: 24px; border-radius: 50%;
+    object-fit: cover; flex-shrink: 0;
+    background: #f3f4f6;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    color: var(--mp-muted);
+    overflow: hidden;
+}
+.mp-shop-logo--all { background: linear-gradient(135deg, #0c7c75, #0a6f68); color: #fff; font-size: 12px; }
+.mp-shop-logo--initial { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; }
+.mp-shop-name {
+    flex: 1; font-size: 12.5px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mp-shop-verified {
+    display: inline-block;
+    margin-left: 4px;
+    width: 14px; height: 14px;
+    background: #16a34a;
+    color: #fff;
+    border-radius: 50%;
+    font-size: 9px; font-weight: 700;
+    text-align: center; line-height: 14px;
+    vertical-align: middle;
+}
+.mp-shop-see-all {
+    display: block;
+    margin-top: 6px;
+    padding: 6px;
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--mp-primary-dark);
+    font-weight: 600;
+    text-decoration: none;
+    border-top: 1px dashed var(--mp-line-soft);
+}
+.mp-shop-see-all:hover { background: rgba(15,138,130,.04); }
+.mp-shop-empty { padding: 8px; font-size: 11.5px; color: var(--mp-muted); text-align: center; }
+
+/* ═════════════════════ Pills de filtros activos ═════════════════════
+   Aparecen sobre el grid cuando hay al menos 1 filtro aplicado. Click
+   en la X de un pill quita SOLO ese filtro. "Limpiar todo" reset.
+   Mobile: scroll horizontal con fade gradient hint. */
+.mp-active-filters {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: linear-gradient(135deg, #f0fdfa 0%, #fff 100%);
+    border: 1px solid #d1fae5;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+.mp-active-filters__label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0c6b65;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    flex-shrink: 0;
+}
+.mp-active-filters__pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+}
+.mp-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    background: #fff;
+    border: 1.5px solid var(--mp-primary, #0c7c75);
+    color: var(--mp-primary-dark, #0c6b65);
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    transition: background .12s, border-color .12s, color .12s;
+    white-space: nowrap;
+    max-width: 100%;
+}
+.mp-pill:hover {
+    background: #fee2e2;
+    border-color: #dc2626;
+    color: #b91c1c;
+}
+.mp-pill__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 200px;
+}
+.mp-pill__x {
+    flex-shrink: 0;
+    opacity: .7;
+}
+.mp-pill:hover .mp-pill__x { opacity: 1; }
+.mp-active-filters__clear {
+    margin-left: auto;
+    font-size: 13px;
+    color: #dc2626;
+    text-decoration: none;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+.mp-active-filters__clear:hover {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+@media (max-width: 768px) {
+    .mp-active-filters {
+        padding: 8px 12px;
+        gap: 8px;
+    }
+    .mp-active-filters__label {
+        width: 100%;
+        margin-bottom: 2px;
+    }
+    .mp-active-filters__pills {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;            /* Firefox */
+        -ms-overflow-style: none;         /* IE/Edge antiguo */
+        -webkit-mask-image: linear-gradient(to right, #000 92%, transparent);
+                mask-image: linear-gradient(to right, #000 92%, transparent);
+        padding-bottom: 4px;
+        margin-right: -12px;
+        padding-right: 12px;
+    }
+    .mp-active-filters__pills::-webkit-scrollbar { width: 0; height: 0; display: none; }  /* Chrome/Safari */
+    .mp-pill {
+        padding: 7px 12px;
+        font-size: 12.5px;
+        flex-shrink: 0;
+    }
+    .mp-pill__text { max-width: 140px; }
+    .mp-active-filters__clear {
+        margin-left: 0;
+        width: 100%;
+        text-align: center;
+        padding: 6px;
+        background: #fff;
+        border: 1.5px dashed #dc2626;
+    }
+}
+
+/* ── partials/load-more (línea 42) ── */
+.mp-more { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 26px auto 6px; max-width: 420px; text-align: center; }
+    .mp-more__count { margin: 0; font-size: 14px; color: #475569; }
+    .mp-more__count strong { color: #0f172a; }
+    .mp-more__bar { width: 100%; max-width: 240px; height: 4px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    .mp-more__bar span { display: block; height: 100%; background: #0c7c75; border-radius: inherit; transition: width .3s ease; }
+    .mp-more__btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+        width: 100%; min-height: 48px; padding: 0 22px; border-radius: 12px;
+        border: 1.5px solid #0c7c75; background: #fff; color: #0c7c75;
+        font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer;
+        transition: background .15s ease, color .15s ease;
+    }
+    .mp-more__btn:hover, .mp-more__btn:focus-visible { background: #0c7c75; color: #fff; text-decoration: none; }
+    .mp-more__btn:focus-visible { outline: 3px solid rgba(12,124,117,.35); outline-offset: 2px; }
+    .mp-more__spin { display: none; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: mpMoreSpin .7s linear infinite; }
+    .mp-more__btn.is-loading { pointer-events: none; opacity: .85; }
+    .mp-more__btn.is-loading .mp-more__spin { display: inline-block; }
+    @keyframes mpMoreSpin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .mp-more__spin { animation-duration: 2s; } .mp-more__bar span { transition: none; } }
+    @media (min-width: 600px) { .mp-more__btn { width: auto; min-width: 280px; } }
+
+/* ── partials/grid-trust-row (línea 50) ── */
+.mp-grid-trust {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-top: 22px;
+        padding: 18px 20px;
+        background: #fff;
+        border: 1px solid var(--mp-line-soft, #eef0f3);
+        border-radius: 14px;
+        box-shadow: 0 1px 3px rgba(10, 14, 26, .04);
+    }
+    .mp-grid-trust__item { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .mp-grid-trust__icon {
+        flex-shrink: 0;
+        width: 42px; height: 42px;
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--mp-primary-soft, #ecfdf5);
+        color: var(--mp-primary, #0c7c75);
+    }
+    .mp-grid-trust__icon svg { width: 20px; height: 20px; }
+    .mp-grid-trust__txt { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+    .mp-grid-trust__txt strong { font-size: 13.5px; font-weight: 700; color: #1f2937; }
+    .mp-grid-trust__txt small { font-size: 12px; color: #6b7280; }
+
+    @media (max-width: 860px) {
+        .mp-grid-trust { grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 16px; }
+    }
+    /* En móvil el 2×2 ocupaba mucho alto y duplicaba el bloque de garantías
+       del footer. Lo pasamos a una tira horizontal deslizable de chips
+       (solo ícono + título, sin subtítulo) en una sola línea. */
+    @media (max-width: 600px) {
+        .mp-grid-trust {
+            grid-template-columns: none;
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            scroll-snap-type: x proximity;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            padding: 10px 12px;
+            margin-top: 16px;
+        }
+        .mp-grid-trust::-webkit-scrollbar { display: none; }
+        .mp-grid-trust__item { flex: 0 0 auto; gap: 7px; scroll-snap-align: start; }
+        .mp-grid-trust__icon { width: 30px; height: 30px; }
+        .mp-grid-trust__icon svg { width: 15px; height: 15px; }
+        .mp-grid-trust__txt { flex-direction: row; }
+        .mp-grid-trust__txt small { display: none; }
+        .mp-grid-trust__txt strong { font-size: 12px; white-space: nowrap; }
+    }
+
+/* ── partials/recently-viewed (línea 49) ── */
+.mp-recent {
+    margin: 32px 0;
+    padding: 0;
+}
+.mp-recent-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 clamp(12px, 3vw, 4px);
+    margin-bottom: 14px;
+}
+.mp-recent-title {
+    font-size: clamp(16px, 3vw, 19px);
+    font-weight: 700;
+    margin: 0;
+    color: var(--mp-ink, #111827);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.mp-recent-title svg { color: var(--mp-primary, #0c7c75); }
+.mp-recent-count {
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--mp-primary-soft, #e6f7f5);
+    color: var(--mp-primary-dark, #0c6b65);
+    padding: 2px 9px;
+    border-radius: 999px;
+}
+.mp-recent-scroll {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(180px, 1fr);
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;            /* Firefox */
+    -ms-overflow-style: none;         /* IE/Edge antiguo */
+    -webkit-mask-image: linear-gradient(to right, #000 94%, transparent);
+            mask-image: linear-gradient(to right, #000 94%, transparent);
+    padding: 4px 4px 12px;
+}
+.mp-recent-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }  /* Chrome/Safari */
+.mp-recent-item {
+    scroll-snap-align: start;
+    min-width: 0;
+}
+/* Desktop: grid normal (sin scroll), hasta 5 columnas */
+@media (min-width: 900px) {
+    .mp-recent-scroll {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+        overflow-x: visible;
+        -webkit-mask-image: none;
+                mask-image: none;
+        scroll-snap-type: none;
+    }
+}
+/* Las cards dentro del scroll: igualar altura para no romper el grid */
+.mp-recent-scroll .mp-card { height: 100%; }
+
+/* ── category_official (línea 76) ── */
+/* ───── Icono decorativo del hero (sale del campo category.icon) ───── */
+.mp-cat-hero { position: relative; overflow: hidden; }
+/* El emoji va como IMAGEN DE FONDO (SVG en data:), no como texto: como texto
+   de 200 px era el elemento LCP de la categoría (Navidad, 2026-11-19), y en un
+   ::after también cuenta. Una imagen de fondo de tan pocos bytes por píxel
+   Chrome la descarta como candidata a LCP (baja entropía); medido. */
+.mp-cat-hero__icon {
+    position: absolute;
+    right: -10px;
+    top: 50%;
+    transform: translateY(-50%) rotate(-12deg);
+    width: clamp(160px, 26vw, 280px);
+    height: clamp(160px, 26vw, 280px);
+    background: var(--mp-cat-icon) center / contain no-repeat;
+    opacity: .14;
+    pointer-events: none;
+    user-select: none;
+    z-index: 1;
+}
+@media (max-width: 640px) {
+    .mp-cat-hero__icon {
+        right: -30px;
+        width: 200px; height: 200px;
+        opacity: .18;
+    }
+}
+
+/* ───── Subcategoras como carrusel horizontal (scroll-snap) ───── */
+.mp-subcats-rail {
+    display: flex;
+    gap: 8px;
+    margin: 16px 0 24px;
+    padding: 4px 16px 12px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    /* Snap solo tras `load` (.is-snappy): activo de entrada, su reajuste
+       cuenta como scroll y Chrome deja de medir el LCP (2026-11-19). */
+    scroll-padding-left: 16px;
+    /* Scrollbar discreta — el rail se nota como scrollable sin ser invasivo */
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+    /* Margen negativo para que el rail llegue al borde de la pantalla */
+    /* Mismo clamp que el padding horizontal de .mp-container (12px-24px): con
+       otro valor el rail se salía del viewport y daba scroll horizontal. */
+    margin-left: calc(-1 * clamp(12px, 3vw, 24px));
+    margin-right: calc(-1 * clamp(12px, 3vw, 24px));
+}
+.mp-subcats-rail.is-snappy { scroll-snap-type: x mandatory; }
+.mp-subcats-rail::-webkit-scrollbar { height: 4px; }
+.mp-subcats-rail::-webkit-scrollbar-track { background: transparent; }
+.mp-subcats-rail::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 2px; }
+
+.mp-subcat-chip {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    background: #fff;
+    border: 1.5px solid var(--mp-border, #e5e7eb);
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--mp-ink, #111827);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all .15s ease;
+    /* Cada chip tiene una sombra de color muy sutil derivada de la
+       categora padre + offset por ndice. Solo se nota al hover. */
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+.mp-subcat-chip:hover,
+.mp-subcat-chip:focus {
+    border-color: hsl(var(--chip-hue, 173), 55%, 45%);
+    color: hsl(var(--chip-hue, 173), 55%, 32%);
+    background: hsl(var(--chip-hue, 173), 80%, 97%);
+    box-shadow: 0 4px 12px -4px hsla(var(--chip-hue, 173), 55%, 45%, .25);
+    transform: translateY(-1px);
+}
+.mp-subcat-chip__icon { font-size: 15px; line-height: 1; }
+.mp-subcat-chip__name { font-weight: 600; }
+.mp-subcat-chip__count {
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 500;
+    background: #f1f5f9;
+    padding: 2px 7px;
+    border-radius: 999px;
+    margin-left: 2px;
+}
+.mp-subcat-chip:hover .mp-subcat-chip__count {
+    background: hsla(var(--chip-hue, 173), 55%, 90%, 1);
+    color: hsl(var(--chip-hue, 173), 55%, 32%);
+}
+
+/* ── tenant (línea 71) ── */
+.mp-store-hero {
+    display: flex;
+    align-items: center;
+    gap: clamp(16px, 3vw, 28px);
+    padding: clamp(20px, 3vw, 36px);
+    background: linear-gradient(135deg, #fff 0%, #f8fafc 100%);
+    border: 1px solid var(--mp-border, #e5e7eb);
+    border-radius: 14px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+}
+.mp-store-logo {
+    width: 96px; height: 96px;
+    border-radius: 14px;
+    border: 2px solid var(--mp-border, #e5e7eb);
+    background: #fff;
+    object-fit: contain;
+    padding: 6px;
+    flex-shrink: 0;
+}
+.mp-store-logo--placeholder {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px; font-weight: 700; color: var(--mp-primary-dark, #0c6b65);
+    background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+}
+.mp-store-info { flex: 1; min-width: 240px; }
+.mp-store-info h1 {
+    margin: 0 0 6px;
+    font-size: clamp(22px, 3vw, 30px);
+    color: var(--mp-ink, #111827);
+}
+.mp-store-meta {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    color: #6b7280; font-size: 14px;
+}
+.mp-store-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.mp-badge--store-verified {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: 999px;
+    background: #dcfce7; color: #15803d; font-size: 12px; font-weight: 600;
+}
+.mp-store-actions {
+    display: flex; gap: 10px; flex-wrap: wrap;
+}
+.mp-store-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 18px; border-radius: 10px; font-size: 14px; font-weight: 600;
+    text-decoration: none; transition: all .15s;
+}
+.mp-store-btn--primary {
+    background: var(--mp-primary, #0c7c75); color: #fff;
+}
+.mp-store-btn--primary:hover { background: var(--mp-primary-dark, #0c6b65); }
+.mp-store-btn--ghost {
+    background: #fff; color: var(--mp-ink, #111827);
+    border: 1px solid var(--mp-border, #e5e7eb);
+}
+.mp-store-btn--ghost:hover { border-color: var(--mp-primary, #0c7c75); color: var(--mp-primary-dark, #0c6b65); }
+
+/* ── stores (línea 53) ── */
+.mp-stores-head { margin: 4px 0 22px; }
+.mp-stores-head h1 { font-size: clamp(24px, 3.2vw, 32px); font-weight: 800; letter-spacing: -.02em; margin: 0 0 6px; color: var(--mp-ink, #0f172a); }
+.mp-stores-head p { margin: 0; color: var(--mp-muted, #64748b); font-size: 15px; max-width: 720px; }
+.mp-stores-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.mp-stores-stat { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--mp-line, #e5e7eb); border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--mp-ink, #0f172a); }
+.mp-stores-stat b { font-weight: 800; }
+.mp-stores-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; margin-bottom: 32px; }
+.mp-store { background: #fff; border: 1px solid var(--mp-line, #e5e7eb); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; text-decoration: none; color: inherit; transition: box-shadow .15s, transform .15s, border-color .15s; }
+.mp-store:hover { box-shadow: 0 10px 28px rgba(15,23,42,.10); transform: translateY(-2px); border-color: #cbd5e1; text-decoration: none; color: inherit; }
+.mp-store:focus-visible { outline: 3px solid var(--mp-primary, #0c7c75); outline-offset: 2px; }
+/* Cuatro cuadrados iguales: la foto entera (contain, nunca recortada) sobre blanco. */
+.mp-store__photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: #f1f5f9; }
+.mp-store__photos > * { aspect-ratio: 1 / 1; width: 100%; height: auto; min-width: 0; background: #fff; display: block; }
+.mp-store__photos img { object-fit: contain; }
+.mp-store__body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.mp-store__who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mp-store__logo { width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--mp-line, #e5e7eb); background: #fff; object-fit: contain; flex: none; }
+.mp-store__logo--txt { display: grid; place-items: center; font-weight: 800; font-size: 20px; color: #fff; background: linear-gradient(135deg, var(--mp-primary, #0c7c75), #22c3b6); border: 0; }
+.mp-store__name { font-size: 16px; font-weight: 700; margin: 0; line-height: 1.25; color: var(--mp-ink, #0f172a); overflow-wrap: anywhere; }
+.mp-store__meta { font-size: 12.5px; color: var(--mp-muted, #64748b); margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.mp-store__ok { color: #047857; font-weight: 600; }
+.mp-store__cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-store__cat { font-size: 12px; background: #f1f5f9; color: #334155; border-radius: 999px; padding: 3px 10px; }
+.mp-store__go { margin-top: auto; font-size: 13.5px; font-weight: 700; color: var(--mp-primary, #0c7c75); }
+.mp-stores-sell { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; background: linear-gradient(135deg, #0a6f68, #1fb1a6); color: #fff; border-radius: 16px; padding: 20px 22px; margin-bottom: 40px; }
+.mp-stores-sell h2 { margin: 0 0 4px; font-size: 18px; color: #fff; }
+.mp-stores-sell p { margin: 0; font-size: 14px; opacity: .9; }
+.mp-stores-sell a { background: #fbbf24; color: #1f2937; font-weight: 700; border-radius: 10px; padding: 11px 18px; text-decoration: none; white-space: nowrap; }
+.mp-stores-sell a:hover { background: #f59e0b; color: #1f2937; text-decoration: none; }
+.mp-stores-empty { background: #fff; border: 1px dashed #cbd5e1; border-radius: 16px; padding: 36px 20px; text-align: center; color: var(--mp-muted, #64748b); margin-bottom: 32px; }
+
+/* ── favorites (línea 8) ── */
+.mp-fav-page {
+    max-width: var(--mp-container-w, 1180px);
+    margin: 0 auto;
+    padding: 20px clamp(12px, 3vw, 24px) 60px;
+}
+.mp-fav-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
+.mp-fav-header h1 {
+    font-size: clamp(22px, 4vw, 28px);
+    font-weight: 800;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+.mp-fav-header__count {
+    font-size: 14px;
+    color: #6b7280;
+    font-weight: 500;
+}
+.mp-fav-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 60px 20px;
+    background: linear-gradient(135deg, #f0fdfa 0%, #fff 100%);
+    border: 1px dashed #a7f3d0;
+    border-radius: 14px;
+}
+.mp-fav-empty__icon {
+    width: 72px; height: 72px;
+    border-radius: 999px;
+    background: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    box-shadow: 0 4px 12px rgba(15,23,42,.08);
+    font-size: 36px;
+}
+.mp-fav-empty h2 {
+    font-size: 18px; font-weight: 700; margin: 0 0 6px;
+}
+.mp-fav-empty p {
+    color: #6b7280; font-size: 14px;
+    margin: 0 0 18px; max-width: 420px;
+}
+.mp-fav-empty__cta {
+    display: inline-block;
+    padding: 11px 22px;
+    background: var(--mp-primary, #0c7c75);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 14px;
+}
+.mp-fav-empty__cta:hover { background: var(--mp-primary-dark, #0c6b65); }
+
+/* ── favorites (línea 107) ── */
+.mp-fav-pricedrop-banner {
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px 16px; margin-bottom: 18px;
+            background: linear-gradient(90deg, #f0fdf4 0%, #ecfdf5 100%);
+            border: 1px solid #86efac;
+            border-radius: 12px;
+            color: #14532d;
+            font-size: 14px;
+            line-height: 1.4;
+            flex-wrap: wrap;
+        }
+        .mp-fav-pricedrop-banner__icon { font-size: 22px; flex-shrink: 0; }
+        .mp-fav-pricedrop-banner strong { color: #166534; }
+        .mp-fav-pricedrop-banner__text { color: #4d7c0f; }
+        @media (max-width: 600px) {
+            .mp-fav-pricedrop-banner { font-size: 13px; padding: 10px 12px; }
+        }
+
+/* ── pricing (línea 11) ── */
+.pp-hero { text-align: center; padding: 56px 20px 12px; }
+.pp-hero h1 { font-size: clamp(28px, 5vw, 44px); margin: 0 0 12px; color: var(--mp-ink, #111827); letter-spacing: -0.02em; }
+.pp-hero p { color: #4b5563; font-size: 17px; max-width: 580px; margin: 0 auto; }
+
+/* Toggle mensual / anual */
+.pp-toggle-wrap {
+    display: flex; justify-content: center; gap: 12px;
+    margin: 24px 0 8px; align-items: center;
+}
+.pp-toggle {
+    background: #f3f4f6; border-radius: 999px; padding: 4px;
+    display: inline-flex; gap: 2px; position: relative;
+}
+.pp-toggle button {
+    background: transparent; border: 0; cursor: pointer;
+    padding: 8px 18px; border-radius: 999px;
+    font-size: 13.5px; font-weight: 600; color: #4b5563;
+    transition: background-color .15s, color .15s;
+}
+.pp-toggle button.is-active {
+    background: #fff; color: var(--mp-ink, #111827);
+    box-shadow: 0 2px 8px rgba(0,0,0,.06);
+}
+.pp-savings-badge {
+    display: inline-block; background: #dcfce7; color: #15803d;
+    border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700;
+    margin-left: 6px;
+}
+
+.pp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 18px;
+    padding: 24px 0 60px;
+    align-items: stretch;
+}
+.pp-card {
+    background: #fff;
+    border: 1.5px solid var(--mp-border, #e5e7eb);
+    border-radius: 18px;
+    padding: 28px 22px;
+    display: flex; flex-direction: column;
+    position: relative;
+    transition: border-color .2s, transform .2s;
+}
+.pp-card:hover { border-color: var(--mp-primary, #0c7c75); transform: translateY(-3px); }
+.pp-card--featured {
+    border-color: var(--mp-primary, #0c7c75);
+    box-shadow: 0 12px 32px rgba(15,138,130,.15);
+    transform: scale(1.02);
+}
+.pp-card--featured::before {
+    content: 'Más popular';
+    position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+    background: var(--mp-primary, #0c7c75); color: #fff;
+    padding: 4px 14px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.pp-card--standalone {
+    border-color: #f59e0b;
+}
+.pp-card--standalone::before {
+    content: 'Solo POS local';
+    position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+    background: #f59e0b; color: #fff;
+    padding: 4px 14px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.pp-card h3 { margin: 0 0 6px; font-size: 20px; color: var(--mp-ink, #111827); }
+.pp-price-row { display: flex; align-items: baseline; gap: 6px; margin: 12px 0 4px; }
+.pp-price { font-size: 36px; font-weight: 800; color: var(--mp-ink, #111827); }
+.pp-price-old { font-size: 15px; color: #9ca3af; text-decoration: line-through; margin-left: 6px; }
+.pp-currency { color: #6b7280; font-size: 14px; }
+.pp-cycle { color: #6b7280; font-size: 13px; margin-top: 2px; }
+.pp-tagline {
+    color: #6b7280; font-size: 13.5px; min-height: 40px; padding-bottom: 14px;
+    border-bottom: 1px dashed #e5e7eb;
+}
+
+.pp-features { list-style: none; padding: 14px 0 0; margin: 0; flex: 1; }
+.pp-features li {
+    padding: 6px 0; font-size: 13.5px; color: #374151;
+    display: flex; align-items: flex-start; gap: 8px;
+}
+.pp-features li::before {
+    content: '✓'; color: var(--mp-primary-dark, #0c6b65); font-weight: 700; flex-shrink: 0;
+}
+
+.pp-cta {
+    display: block; margin-top: 18px; padding: 12px;
+    border-radius: 10px; font-size: 14px; font-weight: 700;
+    text-align: center; text-decoration: none; transition: all .15s;
+    border: none; cursor: pointer;
+}
+.pp-cta--primary { background: var(--mp-primary, #0c7c75); color: #fff; }
+.pp-cta--primary:hover { background: var(--mp-primary-dark, #0c6b65); color: #fff; }
+.pp-cta--ghost {
+    background: #fff; color: var(--mp-ink, #111827);
+    border: 1.5px solid #e5e7eb;
+}
+.pp-cta--ghost:hover { border-color: var(--mp-primary, #0c7c75); color: var(--mp-primary-dark, #0c6b65); }
+
+.pp-trust {
+    display: flex; gap: 28px; flex-wrap: wrap; justify-content: center;
+    padding: 20px 12px 40px; color: #6b7280; font-size: 13.5px;
+}
+.pp-trust span { display: inline-flex; align-items: center; gap: 6px; }
+.pp-trust svg { color: var(--mp-primary, #0c7c75); }
+
+/* Tabla comparativa */
+.pp-compare { padding: 30px 0 60px; }
+.pp-compare h2 { font-size: 24px; color: var(--mp-ink, #111827); margin: 0 0 18px; text-align: center; }
+.pp-compare-wrap {
+    overflow-x: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    background: #fff;
+}
+.pp-compare table {
+    width: 100%; border-collapse: collapse; min-width: 720px;
+}
+.pp-compare th, .pp-compare td {
+    padding: 12px 14px; font-size: 13.5px; text-align: center;
+    border-bottom: 1px solid #f3f4f6;
+}
+.pp-compare th { background: #f9fafb; font-weight: 700; color: var(--mp-ink, #111827); }
+.pp-compare td:first-child, .pp-compare th:first-child {
+    text-align: left; min-width: 220px; font-weight: 500;
+}
+.pp-compare .yes { color: #16a34a; font-weight: 700; }
+.pp-compare .no  { color: #cbd5e1; }
+.pp-compare .lim { color: #6b7280; font-size: 12.5px; }
+.pp-compare tr.row-section td {
+    background: #f0fdfa; font-weight: 700; color: var(--mp-primary-dark, #0c6b65);
+    text-transform: uppercase; font-size: 11.5px; letter-spacing: .04em;
+}
+
+.pp-extra {
+    background: linear-gradient(135deg, #f0fdfa 0%, #ecfeff 100%);
+    border-radius: 14px; padding: 24px;
+    margin: 40px 0 60px; text-align: center;
+}
+.pp-extra h2 { margin: 0 0 6px; font-size: 22px; color: var(--mp-ink, #111827); }
+.pp-extra p { color: #4b5563; max-width: 520px; margin: 0 auto; }
+
+.pp-faq { padding: 30px 0 60px; }
+.pp-faq h2 { font-size: 24px; color: var(--mp-ink, #111827); margin: 0 0 18px; }
+.pp-faq details {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+    padding: 14px 18px; margin-bottom: 10px;
+}
+.pp-faq summary { cursor: pointer; font-weight: 600; color: var(--mp-ink, #111827); }
+.pp-faq details p { color: #4b5563; margin: 10px 0 0; line-height: 1.55; }
+
+/* ── offline (línea 8) ── */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #0c7c75 0%, #0a6b64 100%);
+            color: #fff;
+            padding: 24px;
+            text-align: center;
+        }
+        .offline-card {
+            max-width: 380px;
+        }
+        .offline-icon {
+            width: 84px;
+            height: 84px;
+            margin: 0 auto 24px;
+            background: rgba(255,255,255,.15);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+        }
+        h1 { font-size: 22px; font-weight: 700; margin-bottom: 10px; }
+        p { font-size: 15px; line-height: 1.5; opacity: .9; margin-bottom: 28px; }
+        button {
+            background: #fff;
+            color: #0c7c75;
+            border: none;
+            border-radius: 10px;
+            padding: 13px 28px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform .12s, box-shadow .12s;
+        }
+        button:active { transform: scale(.97); }
+
+/* ── auth/login (línea 89) ── */
+.mp-auth-wrap { max-width: 460px; margin: 32px auto 64px; padding: 0 16px; }
+.mp-auth-card {
+    background: #fff; border-radius: 16px; border: 1px solid #e5e7eb;
+    padding: 32px 28px; box-shadow: 0 4px 16px rgba(15,23,42,.04);
+}
+.mp-auth-title { margin: 0; font-size: 24px; font-weight: 700; color: #0f172a; }
+.mp-auth-subtitle { margin: 8px 0 20px; font-size: 14.5px; color: #64748b; line-height: 1.5; }
+.mp-auth-error { padding: 12px 14px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; font-size: 13.5px; margin-bottom: 16px; }
+
+.mp-auth-social {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; padding: 12px 16px;
+    background: #fff; border: 1.5px solid #e5e7eb;
+    border-radius: 10px; font-size: 14.5px; font-weight: 600;
+    color: #1f2937; text-decoration: none;
+    transition: border-color .12s, box-shadow .12s, background .12s;
+    margin-bottom: 14px;
+}
+.mp-auth-social:hover {
+    border-color: #cbd5e1; background: #f9fafb;
+    box-shadow: 0 1px 3px rgba(15,23,42,.06);
+    color: #1f2937; text-decoration: none;
+}
+.mp-auth-social svg { flex-shrink: 0; }
+
+.mp-auth-divider {
+    text-align: center; margin: 14px 0;
+    position: relative; color: #5f7085; font-size: 12px;
+}
+.mp-auth-divider::before, .mp-auth-divider::after {
+    content: ''; position: absolute; top: 50%;
+    width: calc(50% - 24px); height: 1px; background: #e5e7eb;
+}
+.mp-auth-divider::before { left: 0; }
+.mp-auth-divider::after  { right: 0; }
+.mp-auth-divider span { background: #fff; padding: 0 8px; }
+
+.mp-auth-tabs {
+    display: flex; gap: 4px; padding: 4px;
+    background: #f1f5f9; border-radius: 10px;
+    margin-bottom: 18px;
+}
+.mp-auth-tab {
+    flex: 1; padding: 9px 10px;
+    background: transparent; border: 0; cursor: pointer;
+    border-radius: 7px; font-size: 13.5px; font-weight: 600;
+    color: #4b5a6e;   /* #64748b sobre el gris de la pestaña daba 4,34 (axe) */
+    transition: background .15s, color .15s;
+}
+.mp-auth-tab:hover { color: #0f172a; }
+.mp-auth-tab.is-active {
+    background: #fff; color: #0f172a;
+    box-shadow: 0 1px 3px rgba(15,23,42,.08);
+}
+
+.mp-auth-label { display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px; margin-top: 14px; }
+.mp-auth-label:first-of-type { margin-top: 0; }
+.mp-auth-input {
+    width: 100%; box-sizing: border-box;
+    padding: 12px 14px; font-size: 16px;   /* <16px: iOS hace zoom al enfocar */
+    border: 1.5px solid #e5e7eb; border-radius: 10px; background: #fff;
+    transition: border-color .12s, box-shadow .12s;
+}
+.mp-auth-input:focus {
+    outline: none; border-color: #0c7c75;
+    box-shadow: 0 0 0 3px rgba(15,138,130,.12);
+}
+.mp-auth-check {
+    display: flex; gap: 8px; align-items: flex-start;
+    margin: 14px 0 16px;
+    font-size: 13px; color: #475569;
+    cursor: pointer; user-select: none;
+}
+.mp-auth-check input { margin-top: 2px; }
+.mp-auth-submit {
+    width: 100%; padding: 13px 20px;
+    background: linear-gradient(135deg, #0c7c75, #0a6f68); color: #fff;
+    border: 0; border-radius: 10px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: filter .12s;
+}
+.mp-auth-submit:hover { filter: brightness(1.05); }
+.mp-auth-helper { margin: 12px 0 0; font-size: 13px; color: #64748b; text-align: center; line-height: 1.5; }
+.mp-auth-helper a { color: #0c6b65; font-weight: 600; text-decoration: none; }
+.mp-auth-helper a:hover { text-decoration: underline; }
+
+/* ── auth/register (línea 68) ── */
+.mp-auth-wrap { max-width: 460px; margin: 32px auto 64px; padding: 0 16px; }
+.mp-auth-card { background: #fff; border-radius: 16px; border: 1px solid #e5e7eb; padding: 32px 28px; box-shadow: 0 4px 16px rgba(15,23,42,.04); }
+.mp-auth-title { margin: 0; font-size: 24px; font-weight: 700; color: #0f172a; }
+.mp-auth-subtitle { margin: 8px 0 20px; font-size: 14.5px; color: #64748b; line-height: 1.5; }
+.mp-auth-error { padding: 12px 14px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; font-size: 13.5px; margin-bottom: 16px; }
+.mp-auth-social { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 12px 16px; background: #fff; border: 1.5px solid #e5e7eb; border-radius: 10px; font-size: 14.5px; font-weight: 600; color: #1f2937; text-decoration: none; transition: border-color .12s, background .12s; margin-bottom: 14px; }
+.mp-auth-social:hover { border-color: #cbd5e1; background: #f9fafb; color: #1f2937; text-decoration: none; }
+.mp-auth-social svg { flex-shrink: 0; }
+.mp-auth-divider { text-align: center; margin: 14px 0; position: relative; color: #5f7085; font-size: 12px; }
+.mp-auth-divider::before, .mp-auth-divider::after { content: ''; position: absolute; top: 50%; width: calc(50% - 80px); height: 1px; background: #e5e7eb; }
+.mp-auth-divider::before { left: 0; }
+.mp-auth-divider::after  { right: 0; }
+.mp-auth-divider span { background: #fff; padding: 0 10px; }
+.mp-auth-label { display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px; margin-top: 14px; }
+.mp-auth-label:first-of-type { margin-top: 0; }
+.mp-auth-input { width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 16px; /* <16px: zoom en iOS */ border: 1.5px solid #e5e7eb; border-radius: 10px; background: #fff; transition: border-color .12s, box-shadow .12s; }
+.mp-auth-input:focus { outline: none; border-color: #0c7c75; box-shadow: 0 0 0 3px rgba(15,138,130,.12); }
+.mp-auth-hint { margin: 4px 0 0; font-size: 12px; color: #5f7085; }
+.mp-auth-check { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0 16px; font-size: 13px; color: #475569; cursor: pointer; user-select: none; }
+.mp-auth-check input { margin-top: 2px; }
+.mp-auth-submit { width: 100%; padding: 13px 20px; background: linear-gradient(135deg, #0c7c75, #0a6f68); color: #fff; border: 0; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; transition: filter .12s; }
+.mp-auth-submit:hover { filter: brightness(1.05); }
+.mp-auth-helper { margin: 12px 0 0; font-size: 13px; color: #64748b; text-align: center; }
+.mp-auth-helper a { color: #0c6b65; font-weight: 600; text-decoration: none; }
+.mp-auth-helper a:hover { text-decoration: underline; }
+
+/* ── auth/account (línea 107) ── */
+.mp-acc-wrap { max-width: 880px; margin: 32px auto 64px; padding: 0 16px; }
+.mp-acc-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.mp-acc-title { margin: 0; font-size: 24px; font-weight: 700; color: #0f172a; }
+.mp-acc-email { margin: 4px 0 0; font-size: 14px; color: #64748b; }
+.mp-acc-logout { background: #fff; color: #475569; border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.mp-acc-logout:hover { border-color: #cbd5e1; background: #f9fafb; }
+.mp-acc-note { padding: 12px 16px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; border-radius: 10px; font-size: 14px; margin-bottom: 18px; }
+
+.mp-acc-stats { display: grid; gap: 10px; grid-template-columns: repeat(3, 1fr); margin-bottom: 24px; }
+.mp-acc-stat { padding: 14px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; text-align: center; }
+.mp-acc-stat__num { display: block; font-size: 22px; font-weight: 700; color: #0f172a; }
+.mp-acc-stat__lbl { display: block; margin-top: 2px; font-size: 12px; color: #64748b; }
+
+.mp-acc-section { margin-bottom: 28px; }
+.mp-acc-h2 { margin: 0 0 12px; font-size: 16px; font-weight: 700; color: #0f172a; }
+
+.mp-acc-recent { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.mp-acc-recent__card { display: block; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; text-decoration: none; color: inherit; transition: border-color .12s, transform .12s; }
+.mp-acc-recent__card:hover { border-color: #0c7c75; transform: translateY(-2px); }
+.mp-acc-recent__card img { display: block; width: 100%; height: 120px; object-fit: cover; background: #f3f4f6; }
+.mp-acc-recent__noimg { width: 100%; height: 120px; background: #f3f4f6; display: flex; align-items: center; justify-content: center; color: #5f7085; }
+.mp-acc-recent__body { padding: 10px 12px; }
+.mp-acc-recent__title { margin: 0; font-size: 13px; font-weight: 500; color: #0f172a; line-height: 1.35; }
+.mp-acc-recent__price { margin: 4px 0 0; font-size: 14px; font-weight: 700; color: #0c6b65; }
+
+.mp-acc-cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.mp-acc-cat-chip { padding: 7px 14px; background: #f0fdfa; border: 1px solid #99f6e4; color: #0c6b65; border-radius: 999px; font-size: 13px; font-weight: 600; text-decoration: none; }
+.mp-acc-cat-chip:hover { background: #ccfbf1; }
+
+.mp-acc-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.mp-acc-tile { display: block; padding: 18px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; text-decoration: none; color: inherit; transition: border-color .12s, transform .12s; }
+.mp-acc-tile:hover { border-color: #0c7c75; transform: translateY(-2px); }
+.mp-acc-tile h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #0f172a; }
+.mp-acc-tile p { margin: 0; font-size: 13.5px; color: #64748b; line-height: 1.45; }
+.mp-acc-tile--disabled { opacity: .55; pointer-events: none; }
+@media (max-width: 640px) {
+    .mp-acc-title { font-size: 20px; }
+    .mp-acc-stats { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .mp-acc-stat__num { font-size: 18px; }
+    .mp-acc-stat { padding: 10px 6px; }
+}
+
+/* ── auth/code (línea 46) ── */
+.mp-auth-wrap { max-width: 460px; margin: 32px auto 64px; padding: 0 16px; }
+.mp-auth-card {
+    background: #fff; border-radius: 16px;
+    border: 1px solid #e5e7eb;
+    padding: 32px 28px;
+    box-shadow: 0 4px 16px rgba(15,23,42,.04);
+}
+.mp-auth-title { margin: 0; font-size: 24px; font-weight: 700; color: #0f172a; }
+.mp-auth-subtitle { margin: 8px 0 24px; font-size: 14.5px; color: #64748b; line-height: 1.5; }
+.mp-auth-error { padding: 12px 14px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; font-size: 13.5px; margin-bottom: 16px; }
+.mp-auth-label { display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px; }
+.mp-auth-input { width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 16px; /* <16px: zoom en iOS */ border: 1.5px solid #e5e7eb; border-radius: 10px; }
+.mp-auth-input:focus { outline: none; border-color: #0c7c75; box-shadow: 0 0 0 3px rgba(15,138,130,.12); }
+.mp-auth-input--code { font-family: 'SF Mono',Menlo,Consolas,monospace; font-size: 22px; letter-spacing: .3em; text-align: center; margin-bottom: 18px; }
+.mp-auth-submit { width: 100%; padding: 13px 20px; background: linear-gradient(135deg,#0c7c75,#0a6f68); color: #fff; border: 0; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.mp-auth-submit:hover { filter: brightness(1.05); }
+.mp-auth-footer { margin: 18px 0 0; font-size: 13px; color: #64748b; line-height: 1.5; }
+
+/* ── auth/coupons (línea 75) ── */
+.mp-cpn-wrap { max-width: 680px; margin: 32px auto 64px; padding: 0 16px; }
+.mp-cpn-head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; }
+.mp-cpn-back { color: #64748b; text-decoration: none; font-size: 13.5px; }
+.mp-cpn-back:hover { color: #0c6b65; }
+.mp-cpn-title { margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; }
+
+.mp-cpn-empty { padding: 40px 24px; text-align: center; background: #fff; border: 1px dashed #e5e7eb; border-radius: 12px; }
+.mp-cpn-empty p { margin: 0; font-size: 15px; color: #64748b; }
+.mp-cpn-empty-sub { margin-top: 8px !important; font-size: 13px; }
+
+.mp-cpn-list { display: flex; flex-direction: column; gap: 12px; }
+.mp-cpn-card {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+    padding: 18px 20px;
+    position: relative;
+}
+.mp-cpn-card.is-used, .mp-cpn-card.is-expired { opacity: .55; }
+
+.mp-cpn-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 8px; }
+.mp-cpn-code { margin: 0; font-size: 18px; font-weight: 800; color: #0c6b65; font-family: 'SF Mono',Menlo,Consolas,monospace; letter-spacing: .05em; }
+.mp-cpn-name { margin: 2px 0 0; font-size: 13px; color: #64748b; font-weight: 600; }
+.mp-cpn-value { text-align: right; }
+.mp-cpn-value strong { display: block; font-size: 22px; font-weight: 800; color: #0f172a; line-height: 1; }
+.mp-cpn-value span { font-size: 11px; color: #5f7085; text-transform: uppercase; letter-spacing: .05em; }
+
+.mp-cpn-desc { margin: 6px 0 8px; font-size: 13.5px; color: #475569; line-height: 1.5; }
+.mp-cpn-meta { display: flex; gap: 4px; flex-wrap: wrap; font-size: 12px; color: #64748b; margin-top: 8px; }
+.mp-cpn-meta span:first-child { padding-left: 0; }
+
+.mp-cpn-status { margin-top: 10px; }
+.mp-cpn-pill {
+    display: inline-block; padding: 3px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+}
+.mp-cpn-pill--active { background: #d1fae5; color: #065f46; }
+.mp-cpn-pill--used { background: #e5e7eb; color: #4b5563; }
+.mp-cpn-pill--expired { background: #fee2e2; color: #991b1b; }
+
+/* ── auth/settings (línea 99) ── */
+.mp-settings-wrap { max-width: 640px; margin: 32px auto 64px; padding: 0 16px; }
+.mp-settings-head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; }
+.mp-settings-back { color: #64748b; text-decoration: none; font-size: 13.5px; }
+.mp-settings-back:hover { color: #0c6b65; }
+.mp-settings-title { margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; }
+
+.mp-settings-note { padding: 12px 16px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; border-radius: 10px; font-size: 14px; margin-bottom: 16px; }
+.mp-settings-error { padding: 12px 14px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; font-size: 13.5px; margin-bottom: 16px; }
+
+.mp-settings-card {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+    padding: 22px 22px 24px; margin-bottom: 16px;
+}
+.mp-settings-card h2 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: #0f172a; }
+.mp-settings-help { margin: 0 0 14px; font-size: 13px; color: #64748b; line-height: 1.5; }
+.mp-settings-label { display: block; font-size: 13px; font-weight: 600; color: #475569; margin: 12px 0 6px; }
+.mp-settings-input {
+    width: 100%; box-sizing: border-box;
+    padding: 11px 13px; font-size: 16px;   /* <16px: zoom en iOS */
+    border: 1.5px solid #e5e7eb; border-radius: 8px; background: #fff;
+    transition: border-color .12s, box-shadow .12s;
+}
+.mp-settings-input:focus { outline: none; border-color: #0c7c75; box-shadow: 0 0 0 3px rgba(15,138,130,.12); }
+.mp-settings-input--readonly { background: #f9fafb; color: #64748b; }
+.mp-settings-opts { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.mp-settings-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: #475569; cursor: pointer; user-select: none; }
+.mp-settings-check input { margin-top: 3px; }
+.mp-settings-submit {
+    width: 100%; padding: 14px 20px;
+    background: linear-gradient(135deg,#0c7c75,#0a6f68); color: #fff;
+    border: 0; border-radius: 10px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.mp-settings-submit:hover { filter: brightness(1.05); }
+
+/* ── auth/orders (línea 63) ── */
+.mp-orders-wrap { max-width: 760px; margin: 32px auto 64px; padding: 0 16px; }
+.mp-orders-head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; }
+.mp-orders-back { color: #64748b; text-decoration: none; font-size: 13.5px; }
+.mp-orders-back:hover { color: #0c6b65; }
+.mp-orders-title { margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; }
+
+.mp-orders-empty { padding: 40px 24px; text-align: center; background: #fff; border: 1px dashed #e5e7eb; border-radius: 12px; color: #64748b; }
+.mp-orders-empty p { margin: 0 0 14px; font-size: 14.5px; }
+.mp-orders-cta { display: inline-block; padding: 10px 18px; background: linear-gradient(135deg,#0c7c75,#0a6f68); color: #fff; text-decoration: none; border-radius: 8px; font-size: 14px; font-weight: 600; }
+
+.mp-orders-list { display: flex; flex-direction: column; gap: 12px; }
+.mp-order-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px 18px; }
+.mp-order-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.mp-order-card__store { margin: 0; font-size: 13px; color: #64748b; }
+.mp-order-card__store a { color: #0c6b65; text-decoration: none; font-weight: 600; }
+.mp-order-card__id { margin: 2px 0 0; font-size: 16px; font-weight: 700; color: #0f172a; }
+.mp-order-card__status { padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.mp-order-card__status.is-confirmed { background: #fef3c7; color: #92400e; }
+.mp-order-card__status.is-completed { background: #d1fae5; color: #065f46; }
+.mp-order-card__status.is-cancelled { background: #fee2e2; color: #991b1b; }
+.mp-order-card__body { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mp-order-card__total { margin: 0; font-size: 17px; font-weight: 700; color: #0f172a; }
+.mp-order-card__meta { margin: 0; font-size: 13px; color: #64748b; }
+
+/* ── legal/_layout (línea 5) ── */
+.mp-legal {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px clamp(16px, 4vw, 24px) 60px;
+    color: var(--mp-ink, #111827);
+}
+.mp-legal__breadcrumb {
+    font-size: 13px;
+    color: #6b7280;
+    margin-bottom: 14px;
+}
+.mp-legal__breadcrumb a {
+    color: var(--mp-primary, #0c7c75);
+    text-decoration: none;
+}
+.mp-legal__breadcrumb a:hover { text-decoration: underline; }
+.mp-legal h1 {
+    font-size: clamp(24px, 5vw, 32px);
+    font-weight: 800;
+    margin: 0 0 8px;
+    line-height: 1.2;
+}
+.mp-legal__lead {
+    font-size: 15px;
+    color: #4b5563;
+    margin: 0 0 28px;
+    line-height: 1.55;
+}
+.mp-legal__updated {
+    display: inline-block;
+    font-size: 12px;
+    color: #6b7280;
+    background: #f3f4f6;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 24px;
+}
+.mp-legal h2 {
+    font-size: clamp(17px, 3.5vw, 20px);
+    font-weight: 700;
+    margin: 32px 0 12px;
+    color: #111827;
+}
+.mp-legal h3 {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 20px 0 8px;
+    color: #1f2937;
+}
+.mp-legal p {
+    font-size: 15px;
+    line-height: 1.65;
+    color: #374151;
+    margin: 0 0 14px;
+}
+.mp-legal ul, .mp-legal ol {
+    padding-left: 22px;
+    margin: 0 0 16px;
+}
+.mp-legal li {
+    font-size: 15px;
+    line-height: 1.65;
+    color: #374151;
+    margin-bottom: 6px;
+}
+.mp-legal a {
+    color: var(--mp-primary, #0c7c75);
+    text-decoration: underline;
+}
+.mp-legal a:hover { color: var(--mp-primary-dark, #0c6b65); }
+.mp-legal__contact {
+    margin-top: 36px;
+    padding: 18px 20px;
+    background: linear-gradient(135deg, #f0fdfa 0%, #ecfdf5 100%);
+    border-left: 3px solid var(--mp-primary, #0c7c75);
+    border-radius: 8px;
+}
+.mp-legal__contact strong { color: var(--mp-primary-dark, #0c6b65); }
+@media (max-width: 600px) {
+    .mp-legal { padding-top: 18px; padding-bottom: 40px; }
+    .mp-legal h2 { margin-top: 24px; }
+}
+
+/* ── legal/shipping_returns (línea 79) ── */
+.mp-sr-min { border: 1px solid #a7f3d0; background: #ecfdf5; border-radius: 14px; padding: 14px 18px; margin: 4px 0 22px; }
+.mp-sr-min h2 { margin-top: 0; }
+.mp-sr-min ol { margin: 8px 0; padding-left: 20px; }
+.mp-sr-min__note { font-size: 13px; color: #374151; margin: 8px 0 0; }
+.mp-sr { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin: 8px 0 20px; }
+.mp-sr__store { border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; background: #fff; }
+.mp-sr__name { font-size: 15px; margin: 0 0 6px; }
+.mp-sr__name a { color: inherit; text-decoration: none; }
+.mp-sr__line { font-size: 13px; color: #374151; margin: 0 0 4px; }
+.mp-sr__links { font-size: 12.5px; margin: 8px 0 0; }
+.mp-sr__links a { color: var(--mp-primary, #0c7c75); }
+
+/* ── partials/tracking (línea 247) ── */
+.mp-consent{
+    position:fixed; left:0; right:0; bottom:0; z-index:1080;
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:#11211f; color:#eef6f5;
+    box-shadow:0 -6px 24px rgba(0,0,0,.28);
+    font-size:13px; line-height:1.4;
+}
+.mp-consent__text{ margin:0; flex:1 1 200px; min-width:0; }
+.mp-consent__text a{ color:#6fd3c9; text-decoration:underline; }
+.mp-consent__actions{ display:flex; gap:8px; flex:0 0 auto; margin-left:auto; }
+.mp-consent__btn{
+    flex:0 0 auto; min-height:44px; padding:0 14px;
+    border-radius:10px; border:0; cursor:pointer;
+    font-size:14px; font-weight:600;
+}
+.mp-consent__btn--ghost{ background:transparent; color:#cfe3e1; border:1px solid #3c5b57; }
+.mp-consent__btn--primary{ background:#0c7c75; color:#fff; }   /* #0f8a82 daba 4,21 con blanco */
+.mp-consent-open .mp-offers-fab{ display:none !important; }
+@media (min-width:600px){
+    .mp-consent{ flex-wrap:nowrap; justify-content:space-between; gap:18px; padding-left:16px; padding-right:16px; }
+    .mp-consent__btn{ padding:0 20px; }
+}
+
+/* ── partials/product-sheet (línea 38) ── */
+/* Solo activo en mobile (<=768px). En desktop nunca se muestra porque
+   el JS de intercept solo dispara cuando matchMedia es mobile. */
+.mp-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: none;
+    pointer-events: none;
+}
+.mp-sheet.is-open {
+    display: block;
+    pointer-events: auto;
+}
+.mp-sheet__overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, .55);
+    opacity: 0;
+    transition: opacity .25s ease;
+}
+.mp-sheet.is-open .mp-sheet__overlay { opacity: 1; }
+.mp-sheet__panel {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 92dvh;
+    background: #fff;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -10px 40px -10px rgba(0,0,0,.35);
+    transform: translateY(100%);
+    transition: transform .3s cubic-bezier(.32,.72,0,1);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.mp-sheet.is-open .mp-sheet__panel { transform: translateY(0); }
+.mp-sheet__grabber {
+    align-self: center;
+    width: 42px;
+    height: 5px;
+    background: #cbd5e1;
+    border-radius: 999px;
+    margin: 8px 0 4px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.mp-sheet__topbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px 10px;
+    border-bottom: 1px solid #f1f5f9;
+    flex-shrink: 0;
+}
+.mp-sheet__close,
+.mp-sheet__expand {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #f1f5f9;
+    border: 0;
+    color: #475569;
+    cursor: pointer;
+    text-decoration: none;
+    flex-shrink: 0;
+}
+.mp-sheet__close:active,
+.mp-sheet__expand:active { background: #e2e8f0; }
+.mp-sheet__title {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mp-sheet__body {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+}
+.mp-sheet__content {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 14px 24px;
+}
+/* show.blade tiene su propio mp-container con padding/max-width.
+   Dentro del sheet queremos full width sin extras  resetear. */
+.mp-sheet__content .mp-container,
+.mp-sheet__content > main { padding: 0 !important; max-width: none !important; margin: 0 !important; }
+.mp-sheet__content .mp-breadcrumb { font-size: 12px; margin-bottom: 8px; }
+.mp-sheet__loader {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: #fff;
+    color: #64748b;
+    z-index: 2;
+}
+.mp-sheet__loader.is-hidden { display: none; }
+.mp-sheet__spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid #e2e8f0;
+    border-top-color: #0c7c75;
+    border-radius: 50%;
+    animation: mpSheetSpin 0.8s linear infinite;
+}
+.mp-sheet__loader-text { font-size: 13px; font-weight: 500; }
+@keyframes mpSheetSpin { to { transform: rotate(360deg); } }
+body.mp-sheet-open { overflow: hidden; }
+@media (min-width: 769px) {
+    .mp-sheet { display: none !important; }
+}

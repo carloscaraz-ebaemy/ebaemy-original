@@ -75,19 +75,5 @@
     <p>Escribe primero a la tienda que te vendió: es quien puede resolverlo. Si no te responde, puedes registrar tu reclamo en su Libro de Reclamaciones o acudir a INDECOPI.</p>
 </article>
 
-@push('styles')
-<style>
-.mp-sr-min { border: 1px solid #a7f3d0; background: #ecfdf5; border-radius: 14px; padding: 14px 18px; margin: 4px 0 22px; }
-.mp-sr-min h2 { margin-top: 0; }
-.mp-sr-min ol { margin: 8px 0; padding-left: 20px; }
-.mp-sr-min__note { font-size: 13px; color: #374151; margin: 8px 0 0; }
-.mp-sr { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin: 8px 0 20px; }
-.mp-sr__store { border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; background: #fff; }
-.mp-sr__name { font-size: 15px; margin: 0 0 6px; }
-.mp-sr__name a { color: inherit; text-decoration: none; }
-.mp-sr__line { font-size: 13px; color: #374151; margin: 0 0 4px; }
-.mp-sr__links { font-size: 12.5px; margin: 8px 0 0; }
-.mp-sr__links a { color: var(--mp-primary, #0c7c75); }
-</style>
-@endpush
+
 @endsection

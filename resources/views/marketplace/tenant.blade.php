@@ -68,66 +68,7 @@
 <script type="application/ld+json">
 {!! json_encode($storeSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}
 </script>
-<style>
-.mp-store-hero {
-    display: flex;
-    align-items: center;
-    gap: clamp(16px, 3vw, 28px);
-    padding: clamp(20px, 3vw, 36px);
-    background: linear-gradient(135deg, #fff 0%, #f8fafc 100%);
-    border: 1px solid var(--mp-border, #e5e7eb);
-    border-radius: 14px;
-    margin-bottom: 24px;
-    flex-wrap: wrap;
-}
-.mp-store-logo {
-    width: 96px; height: 96px;
-    border-radius: 14px;
-    border: 2px solid var(--mp-border, #e5e7eb);
-    background: #fff;
-    object-fit: contain;
-    padding: 6px;
-    flex-shrink: 0;
-}
-.mp-store-logo--placeholder {
-    display: flex; align-items: center; justify-content: center;
-    font-size: 36px; font-weight: 700; color: var(--mp-primary-dark, #0c6b65);
-    background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-}
-.mp-store-info { flex: 1; min-width: 240px; }
-.mp-store-info h1 {
-    margin: 0 0 6px;
-    font-size: clamp(22px, 3vw, 30px);
-    color: var(--mp-ink, #111827);
-}
-.mp-store-meta {
-    display: flex; flex-wrap: wrap; gap: 12px;
-    color: #6b7280; font-size: 14px;
-}
-.mp-store-meta span { display: inline-flex; align-items: center; gap: 4px; }
-.mp-badge--store-verified {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 4px 10px; border-radius: 999px;
-    background: #dcfce7; color: #15803d; font-size: 12px; font-weight: 600;
-}
-.mp-store-actions {
-    display: flex; gap: 10px; flex-wrap: wrap;
-}
-.mp-store-btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 10px 18px; border-radius: 10px; font-size: 14px; font-weight: 600;
-    text-decoration: none; transition: all .15s;
-}
-.mp-store-btn--primary {
-    background: var(--mp-primary, #0c7c75); color: #fff;
-}
-.mp-store-btn--primary:hover { background: var(--mp-primary-dark, #0c6b65); }
-.mp-store-btn--ghost {
-    background: #fff; color: var(--mp-ink, #111827);
-    border: 1px solid var(--mp-border, #e5e7eb);
-}
-.mp-store-btn--ghost:hover { border-color: var(--mp-primary, #0c7c75); color: var(--mp-primary-dark, #0c6b65); }
-</style>
+
 @endpush
 
 @section('content')
