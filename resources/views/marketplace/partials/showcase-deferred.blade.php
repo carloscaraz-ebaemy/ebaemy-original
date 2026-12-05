@@ -136,12 +136,10 @@
             return hole ? load(hole) : Promise.resolve();
         };
 
-        // En ≤700 px el carril de ofertas no se pinta (solo el botón y su
-        // modal): se pide al tocar el botón, como antes. El resto, ya.
-        var narrow = window.matchMedia && window.matchMedia('(max-width: 700px)').matches;
-        loadAll(holes.filter(function (h) {
-            return !(narrow && h.getAttribute('data-showcase-defer') === 'ofertas');
-        }));
+        // Antes, en ≤700 px el carril de ofertas no se pintaba (solo el botón
+        // y su modal). Desde la tanda 2 del rediseño (2026-12-05) el carril de ofertas
+        // también se ve en el celular: se cargan todos.
+        loadAll(holes);
 
         // «🔥 Ofertas» antes de que llegue el carril: lo trae y abre el modal.
         var fab = document.querySelector('[data-offers-lazy-fab]');

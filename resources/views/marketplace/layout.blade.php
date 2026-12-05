@@ -250,6 +250,7 @@
     @include('marketplace.partials.shell-styles')
     @unless($isEmbed)
         @include('marketplace.partials.app-shell-styles')
+        @include('marketplace.partials.app-card-styles')
     @endunless
 
     @stack('styles')
