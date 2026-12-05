@@ -1818,6 +1818,8 @@ try {
     //     listing-card-script ejecute window.location.href
     document.addEventListener('click', function (e) {
         if (!mqMobile.matches) return;
+        // «Comprar varias a la vez»: el toque elige la tarjeta, no abre nada.
+        if (document.body.classList.contains('mp-bulk-mode')) return;
         var card = e.target.closest('.mp-card[data-href]');
         if (!card) return;
         if (e.target.closest('.js-shop-link, .js-alsoin-link, .mp-card-dot, .mp-card-thumb, .mp-card-fav, button, input, select')) return;
