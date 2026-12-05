@@ -77,6 +77,12 @@
    Tiene `hidden` hasta que se elige algo, pero su `display:flex` le ganaba
    y salía siempre «0 seleccionados». Con la barra inferior, va encima. */
 .mp-bulk-bar[hidden] { display: none !important; }
+/* La casilla de selección iba arriba a la izquierda, encima de la insignia
+   de descuento. Pasa a la derecha, donde estaba el corazón (que en este modo
+   sobra, igual que el «+», que ya se ocultaba). */
+.mp-bulk-mode .mp-card-fav { display: none !important; }
+.mp-bulk-mode .mp-card::before { left: auto; right: 10px; }
+.mp-bulk-mode .mp-card.is-bulk-selected::after { left: auto; right: 20px; }
 @media (max-width: 899px) {
     .mp-bulk-bar {
         bottom: calc(58px + env(safe-area-inset-bottom, 0px));
