@@ -30,12 +30,18 @@ class BackfillImageVariants extends Command
     protected $signature = 'images:backfill-variants
                             {--tenant= : UUID de un website específico}
                             {--dry-run : No escribe archivos, solo muestra qué haría}
-                            {--rebuild-mp : Regenera la _mp aunque ya exista (sin recorte)}';
+                            {--rebuild-mp : Regenera la _mp aunque ya exista (sin recorte)}
+                            {--gallery : También _small/_medium de las fotos de galería (item_images)}
+                            {--logos : Solo los logos de tienda: _small de 128 px}';
 
     protected $description = 'Genera variantes _mp y _mobile para items existentes (F6)';
 
     public function handle(): int
     {
+        if ($this->option('logos')) {
+            return $this->backfillLogos((bool) $this->option('dry-run'));
+        }
+
         $dryRun    = (bool) $this->option('dry-run');
         $rebuildMp = (bool) $this->option('rebuild-mp');
         $uuid   = $this->option('tenant');
@@ -73,6 +79,36 @@ class BackfillImageVariants extends Command
             $baseDir = ImageProcessingService::BASE_DIR;
 
             $variants = ['marketplace' => '_mp', 'mobile' => '_mobile', 'detail' => '_detail'];
+
+            // Fotos de galería: la ficha pinta su miniatura de 56-72 px y, sin
+            // _small, bajaba el original (~450 KB cada una). 2026-12-05.
+            if ($this->option('gallery')) {
+                try {
+                    $gallery = DB::connection('tenant')->table('item_images')
+                        ->whereNotNull('image')->where('image', '!=', '')
+                        ->pluck('image', 'id');
+                } catch (\Throwable $e) {
+                    $gallery = collect();
+                }
+                foreach ($gallery as $gid => $gfile) {
+                    if (!Storage::disk($disk)->exists($baseDir . '/' . $gfile)) continue;
+                    $missing = [];
+                    foreach (['small' => '_small', 'medium' => '_medium'] as $k => $suf) {
+                        $vf = $this->injectSuffix($gfile, $suf);
+                        if (!Storage::disk($disk)->exists($baseDir . '/' . $vf)) $missing[$k] = $vf;
+                    }
+                    if (!$missing) continue;
+                    if ($dryRun) { $this->line("  [dry] galería {$gid}: " . implode(', ', array_keys($missing))); $totalGenerated += count($missing); continue; }
+                    try {
+                        $this->generateMissing($disk, $baseDir, $gfile, $missing);
+                        $this->line("  ✓ galería {$gid}: " . count($missing) . ' variantes');
+                        $totalGenerated += count($missing);
+                    } catch (\Throwable $e) {
+                        $this->warn("  ✗ galería {$gid}: " . $e->getMessage());
+                        $totalFailed++;
+                    }
+                }
+            }
 
             foreach ($items as $itemId => $filename) {
                 $totalProcessed++;
@@ -161,6 +197,36 @@ class BackfillImageVariants extends Command
         } finally {
             @unlink($temp);
         }
+    }
+
+    /** Logos de tienda: `logo_x_small.ext` de 128 px (ImageVariantUrl::smallLogo). */
+    private function backfillLogos(bool $dryRun): int
+    {
+        $disk = ImageProcessingService::disk();
+        $made = 0; $failed = 0;
+        foreach (Storage::disk($disk)->files('uploads/logos') as $path) {
+            $file = basename($path);
+            $ext  = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+            if (!in_array($ext, ['png', 'jpg', 'jpeg', 'webp'], true)) continue;
+            if (str_ends_with(pathinfo($file, PATHINFO_FILENAME), '_small')) continue;
+            $target = 'uploads/logos/' . $this->injectSuffix($file, '_small');
+            if (Storage::disk($disk)->exists($target)) continue;
+            if ($dryRun) { $this->line("  [dry] {$file}"); $made++; continue; }
+            try {
+                $img = Image::make(Storage::disk($disk)->get($path));
+                $img->resize(128, 128, function ($c) { $c->aspectRatio(); $c->upsize(); });
+                $ok = Storage::disk($disk)->put($target, (string) $img->encode($ext === 'jpg' ? 'jpeg' : $ext, 85));
+                $img->destroy();
+                if (!$ok) throw new \RuntimeException('sin permiso de escritura');
+                $this->line("  ✓ {$file}");
+                $made++;
+            } catch (\Throwable $e) {
+                $this->warn("  ✗ {$file}: " . $e->getMessage());
+                $failed++;
+            }
+        }
+        $this->info("Logos reducidos: {$made}" . ($dryRun ? ' (dry-run)' : '') . " · fallos: {$failed}");
+        return self::SUCCESS;
     }
 
     private function injectSuffix(string $filename, string $suffix): string

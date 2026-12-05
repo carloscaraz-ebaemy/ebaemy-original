@@ -47,7 +47,7 @@
                     @if($stores->count() > 1)<div class="mp-cart-pk-tag">Paquete {{ $loop->iteration }}</div>@endif
                     <div class="mp-cart-store-header">
                         @if($store['tenant_logo_url'])
-                            <img src="{{ $store['tenant_logo_url'] }}" alt="{{ $store['tenant_name'] }}" class="mp-cart-store-logo">
+                            <img src="{{ \App\Services\Marketplace\ImageVariantUrl::smallLogo($store['tenant_logo_url']) }}" alt="{{ $store['tenant_name'] }}" class="mp-cart-store-logo">
                         @endif
                         <div class="mp-cart-store-name">
                             @if($store['tenant_subdomain'])

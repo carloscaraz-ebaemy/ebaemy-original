@@ -49,7 +49,9 @@ final class ImageVariantUrl
             return null;
         }
 
-        $file = basename($path);
+        // Las fotos de galería antiguas tienen espacios («WhatsApp Image …»):
+        // en la URL pueden venir como %20, en disco no.
+        $file = rawurldecode(basename($path));
         $ext  = pathinfo($file, PATHINFO_EXTENSION);
         $base = preg_replace(self::KNOWN_SUFFIXES, '', pathinfo($file, PATHINFO_FILENAME));
         $dir  = substr($url, 0, strrpos($url, '/') + 1);
@@ -57,7 +59,7 @@ final class ImageVariantUrl
         foreach ($suffixes as $suffix) {
             $candidate = $ext ? "{$base}{$suffix}.{$ext}" : "{$base}{$suffix}";
             if (self::exists($candidate)) {
-                return $dir . $candidate;
+                return $dir . str_replace(' ', '%20', $candidate);
             }
         }
 
@@ -65,6 +67,32 @@ final class ImageVariantUrl
     }
 
     /** Para las pruebas: olvida lo memorizado. */
+    /**
+     * Logo de tienda reducido (`logo_x_small.png`, 128 px) si existe.
+     * Los logos se suben enteros (hasta ~300 KB) y en el marketplace se
+     * pintan de 20-40 px. Lo genera `images:backfill-variants --logos`.
+     */
+    public static function smallLogo(?string $url): ?string
+    {
+        if (! $url || ! self::localDisk()) {
+            return $url;
+        }
+        $path = parse_url($url, PHP_URL_PATH);
+        if (! is_string($path) || strpos($path, '/storage/uploads/logos/') === false) {
+            return $url;
+        }
+        $file  = basename($path);
+        $small = pathinfo($file, PATHINFO_FILENAME) . '_small.' . pathinfo($file, PATHINFO_EXTENSION);
+        try {
+            $disk = \Illuminate\Support\Facades\Storage::disk(ImageProcessingService::disk());
+            if (is_file($disk->path('uploads/logos/' . $small))) {
+                return substr($url, 0, strrpos($url, '/') + 1) . $small;
+            }
+        } catch (\Throwable $e) {
+        }
+        return $url;
+    }
+
     public static function flush(): void
     {
         self::$exists = [];

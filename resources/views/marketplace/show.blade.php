@@ -379,7 +379,7 @@
         @php $sellerStorePageUrl = $listing->store_url ?: ('https://' . $listing->tenant_fqdn); @endphp
         <a class="mp-shop-link" href="{{ $sellerStorePageUrl }}">
             @if($listing->tenant_logo_url)
-                <img src="{{ $listing->tenant_logo_url }}" alt="{{ $listing->seller_display }}">
+                <img src="{{ \App\Services\Marketplace\ImageVariantUrl::smallLogo($listing->tenant_logo_url) }}" alt="{{ $listing->seller_display }}">
             @else
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18"/><path d="m3 9 1.5-6h15L21 9"/><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/></svg>
             @endif
@@ -1084,7 +1084,7 @@
                     @foreach($listing->pack_contents as $comp)
                         <li class="mp-pack-list__item">
                             @if(!empty($comp['image_url']))
-                                <img class="mp-pack-list__thumb" src="{{ $comp['image_url'] }}" alt="{{ $comp['name'] ?? '' }}" loading="lazy">
+                                <img class="mp-pack-list__thumb" src="{{ \App\Services\Marketplace\ImageVariantUrl::sibling($comp['image_url'] ?? null, ['_small', '_medium']) ?: $comp['image_url'] }}" alt="{{ $comp['name'] ?? '' }}" loading="lazy">
                             @else
                                 <div class="mp-pack-list__thumb mp-pack-list__thumb--empty">📦</div>
                             @endif
@@ -1225,7 +1225,7 @@
                 <a href="{{ route('marketplace.item', $r->slug) }}" class="mp-related__card">
                     <div class="mp-related__card-img">
                         @if($r->image_url)
-                            <img src="{{ $r->image_url }}" alt="{{ $r->title }}" loading="lazy">
+                            <img src="{{ \App\Services\Marketplace\ImageVariantUrl::sibling($r->image_url, ['_medium', '_small']) ?: $r->image_url }}" alt="{{ $r->title }}" loading="lazy" decoding="async">
                         @else
                             <div class="mp-related__card-noimg">Sin imagen</div>
                         @endif
@@ -1275,7 +1275,7 @@
                 <a href="{{ route('marketplace.item', $r->slug) }}" class="mp-related__card">
                     <div class="mp-related__card-img">
                         @if($r->image_url)
-                            <img src="{{ $r->image_url }}" alt="{{ $r->title }}" loading="lazy">
+                            <img src="{{ \App\Services\Marketplace\ImageVariantUrl::sibling($r->image_url, ['_medium', '_small']) ?: $r->image_url }}" alt="{{ $r->title }}" loading="lazy" decoding="async">
                         @else
                             <div class="mp-related__card-noimg">Sin imagen</div>
                         @endif
