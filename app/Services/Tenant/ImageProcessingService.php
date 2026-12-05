@@ -41,8 +41,9 @@ class ImageProcessingService
 
         // Foto principal de la ficha en celular (2026-12-05). Entre la _mobile
         // (640) y el original (~1200, 400 KB) no había nada: un celular de
-        // 412 px a 1,75x pide ~720 px y bajaba el original (LCP 5 s).
-        'detail'      => ['width' => 960,  'height' => null, 'quality' => 76, 'suffix' => '_detail'],
+        // 412 px a 1,75x pide ~720 px y bajaba el original (LCP 5 s). 800 px a
+        // q70 pesa ~150 KB (960/q76 pesaba 240, casi lo mismo que el original).
+        'detail'      => ['width' => 800,  'height' => null, 'quality' => 70, 'suffix' => '_detail'],
     ];
 
     // ── Límites ───────────────────────────────────────────────────────────────

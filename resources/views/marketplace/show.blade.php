@@ -318,7 +318,7 @@
                     $mpMainSrcset = collect([
                         [\App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_medium']), 512],
                         [\App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_mobile']), 640],
-                        [\App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_detail']), 960],
+                        [\App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_detail']), 800],
                     ])->filter(fn ($c) => $c[0] && $c[0] !== $mpMainSrc)
                       ->map(fn ($c) => $c[0] . ' ' . $c[1] . 'w')->values();
                 @endphp
@@ -345,7 +345,9 @@
                     <button type="button"
                             class="mp-gallery-thumb {{ $idx === 0 ? 'is-active' : '' }}"
                             aria-label="Vista {{ $idx + 1 }}">
-                        <img src="{{ $thumbUrl }}" alt="" data-full-image="{{ $galleryFullUrls[$idx] ?? $thumbUrl }}">
+                        {{-- La miniatura (56-72 px) usa la _small; antes bajaba la _mp de
+                             1080 px (~220 KB) en paralelo a la foto principal. --}}
+                        <img src="{{ \App\Services\Marketplace\ImageVariantUrl::sibling($thumbUrl, ['_small', '_medium']) ?: $thumbUrl }}" alt="" width="72" height="72" decoding="async" data-full-image="{{ $galleryFullUrls[$idx] ?? $thumbUrl }}">
                     </button>
                     @if($idx === 0){!! $pvThumb !!}@endif
                 @endforeach
@@ -354,7 +356,7 @@
         @elseif($mpHeroImage)
             <div class="mp-gallery-thumbs">
                 <button type="button" class="mp-gallery-thumb is-active" aria-label="Vista principal">
-                    <img src="{{ $mpHeroImage }}" alt="" data-full-image="{{ $listing->image_url ? $listing->image_full_url : $mpHeroImage }}">
+                    <img src="{{ \App\Services\Marketplace\ImageVariantUrl::sibling($mpHeroImage, ['_small', '_medium']) ?: $mpHeroImage }}" alt="" width="72" height="72" decoding="async" data-full-image="{{ $listing->image_url ? $listing->image_full_url : $mpHeroImage }}">
                 </button>
                 {!! $pvThumb !!}
                 {!! $doorsHtml !!}
