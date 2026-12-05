@@ -113,24 +113,34 @@
             :auto-start="false"
             :steps="tourPublicarSteps"
         ></feature-tour>
+        <!-- Llegada desde el aviso «Muestra tus productos en video» (?video=1):
+             señala el botón Editar del primer producto y dice dónde está la
+             sección «Video del producto». Solo arranca al venir del aviso. -->
+        <feature-tour
+            v-if="itemsCount !== 0"
+            ref="tourVideo"
+            tour-key="video-producto-2026-12"
+            :auto-start="false"
+            :steps="tourVideoSteps"
+        ></feature-tour>
         <!-- Publicidad (2026-10): un globo sobre el botón, una vez por usuario.
              Si también toca la guía general, espera su turno (FeatureTour). -->
         <!-- Cómo te pagan (2026-11): el comprador del marketplace te paga a ti;
              la tienda pone Yape/Plin/cuenta dentro del diálogo de Envíos. -->
         <feature-tour
-            v-if="itemsCount !== 0 && !fromInvite && !fromShippingInvite && !fromReturnsInvite && !fromAdsInvite"
+            v-if="itemsCount !== 0 && !fromInvite && !fromShippingInvite && !fromReturnsInvite && !fromAdsInvite && !fromVideoInvite"
             tour-key="pagos-tienda-2026-11"
             :delay="1200"
             :steps="tourPagosSteps"
         ></feature-tour>
         <feature-tour
-            v-if="itemsCount !== 0 && !fromInvite && !fromShippingInvite && !fromReturnsInvite && !fromAdsInvite"
+            v-if="itemsCount !== 0 && !fromInvite && !fromShippingInvite && !fromReturnsInvite && !fromAdsInvite && !fromVideoInvite"
             tour-key="publicidad-2026-10"
             :delay="1500"
             :steps="tourAdsSteps"
         ></feature-tour>
         <feature-tour
-            v-if="itemsCount !== 0 && !fromInvite && !fromShippingInvite && !fromReturnsInvite && !fromAdsInvite"
+            v-if="itemsCount !== 0 && !fromInvite && !fromShippingInvite && !fromReturnsInvite && !fromAdsInvite && !fromVideoInvite"
             ref="tour"
             tour-key="tienda-productos-2026-10-v2"
             :steps="tourSteps"
@@ -349,7 +359,7 @@
                                 <!-- Acción principal: Editar -->
                                 <button
                                     type="button"
-                                    class="btn waves-effect waves-light btn-xs btn-info"
+                                    class="btn waves-effect waves-light btn-xs btn-info ie-row-edit"
                                     @click.prevent="clickCreate(row.id)"
                                 >
                                     Editar
@@ -707,6 +717,12 @@ export default {
             returnsDialogVisible: false,
             adsDialogVisible: new URLSearchParams(window.location.search).get('publicidad') === '1',
             fromAdsInvite: new URLSearchParams(window.location.search).get('publicidad') === '1',
+            fromVideoInvite: new URLSearchParams(window.location.search).get('video') === '1',
+            tourVideoSteps: [{
+                target: '.ie-row-edit',
+                title: 'Toca Editar en el producto',
+                body: 'Dentro de la ficha, baja hasta «Video del producto». Ahí pegas el enlace de tu video de TikTok, YouTube o Instagram (Compartir › Copiar enlace), tocas Vista previa y luego Enviar a aprobación.',
+            }],
             showAdsNewBadge: new Date() <= NOVEDAD_PUBLICIDAD_HASTA,
             tourPagosSteps: [{
                 target: '.ie-shipping-btn',
@@ -789,6 +805,11 @@ export default {
         // recargar no vuelva a lanzar la guía.
         if (this.fromInvite) {
             this.$nextTick(() => { if (this.$refs.tourPublicar) this.$refs.tourPublicar.start(); });
+            try { window.history.replaceState(null, '', window.location.pathname); } catch (e) { /* sin historial */ }
+        }
+        // Viene del aviso de video del Inicio: señalar «Editar» del primer producto.
+        if (this.fromVideoInvite) {
+            this.$nextTick(() => { if (this.$refs.tourVideo) this.$refs.tourVideo.start(); });
             try { window.history.replaceState(null, '', window.location.pathname); } catch (e) { /* sin historial */ }
         }
         // Viene del aviso de publicidad del Inicio: la ventana ya se abrió.

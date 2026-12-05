@@ -7,6 +7,7 @@
         <summary class="ie-collapse__summary">
             <span class="ie-collapse__chev">▼</span>
             <strong>Video del producto</strong>
+            <span v-if="showNewBadge && !video" class="ie-new-pill pvs-new" title="Ahora puedes poner el enlace de un video">Nuevo</span>
             <span class="ie-collapse__hint">TikTok, YouTube o Instagram (opcional)</span>
             <span v-if="video" class="ie-collapse__badge" :class="'pvs-badge--' + video.status">{{ statusText(video.status) }}</span>
         </summary>
@@ -112,6 +113,9 @@ const EMBEDS = [
     /^https:\/\/www\.instagram\.com\/reel\/[A-Za-z0-9_-]{5,40}\/embed$/,
 ];
 
+// Etiqueta NUEVO del lanzamiento (aviso «Muestra tus productos en video», 2026-12).
+const NOVEDAD_VIDEO_HASTA = new Date('2027-01-31T23:59:59');
+
 export default {
     name: 'ProductVideoSection',
     props: {
@@ -122,6 +126,7 @@ export default {
     data() {
         return {
             open: this.startOpen,
+            showNewBadge: new Date() <= NOVEDAD_VIDEO_HASTA,
             loading: false,
             enabled: false,
             video: null,
@@ -253,6 +258,11 @@ export default {
 
 <style>
 .pvs__body { padding: 12px 14px; }
+.pvs-new {
+    display: inline-block; margin-left: 6px; vertical-align: 1px;
+    font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+    color: #fff; background: #6366f1; border-radius: 4px; padding: 2px 6px; line-height: 1.3;
+}
 .pvs__muted { color: var(--ie-text-muted, #64748b); font-size: 13px; }
 .pvs__notice {
     display: flex; flex-direction: column; gap: 4px; padding: 12px 14px;

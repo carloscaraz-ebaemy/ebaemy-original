@@ -2155,6 +2155,15 @@ class ItemController extends Controller
             return ['show' => true, 'kind' => 'returns', 'published' => $published];
         }
 
+        // Video del producto (2026-12): la tienda pega el enlace de TikTok,
+        // YouTube o Instagram en la ficha. Solo a quien ya publica en
+        // ebaemy.com (ahí se ve el video) y tiene el extra activo: a nadie se
+        // le anuncia algo que al abrir la ficha le diga «pídelo a ebaemy».
+        if ($published > 0 && !$cerro('aviso-video-2026-12')
+            && app(\App\Services\FeatureGate::class)->has(\App\Models\System\Addon::PROMO_VIDEOS)) {
+            return ['show' => true, 'kind' => 'video', 'published' => $published];
+        }
+
         // Publicidad: solo a quien ya tiene productos en ebaemy.com, que es a
         // donde lleva el anuncio. Botón «📣 Publicidad» de la Tienda virtual.
         if ($published > 0 && !$cerro('aviso-publicidad-2026-10')) {

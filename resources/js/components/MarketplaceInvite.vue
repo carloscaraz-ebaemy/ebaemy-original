@@ -2,11 +2,13 @@
     <!-- Aviso del Inicio. El servidor (/items/marketplace-invite) decide si se
          muestra y cuál (solo admin, solo tiendas que venden en línea):
           - kind=shipping: confirmar cómo envía. Va primero, publicar lo exige.
+          - kind=video:    poner el enlace de un video (TikTok/YouTube/Instagram)
+                           en la ficha del producto. Lleva el paso a paso.
           - kind=ads:      pedir a ebaemy una campaña (botón «📣 Publicidad»).
           - kind=publish:  publicar en ebaemy.com lo que aún no está.
          Cada uno se cierra para siempre con «Ahora no». -->
     <div v-if="data && data.show && !closed" class="mpi" role="region" :aria-label="title">
-        <div class="mpi__icon" aria-hidden="true">{{ isShipping ? '🚚' : (isReturns ? '↩️' : (isAds ? '📣' : '🌐')) }}</div>
+        <div class="mpi__icon" aria-hidden="true">{{ isShipping ? '🚚' : (isReturns ? '↩️' : (isVideo ? '🎬' : (isAds ? '📣' : '🌐'))) }}</div>
         <div class="mpi__text">
             <span class="mpi__badge">Nuevo</span>
             <h3 class="mpi__title">{{ title }}</h3>
@@ -26,6 +28,19 @@
                 </p>
                 <p class="mpi__stat">Hoy tu página «Cambios y devoluciones» está vacía.</p>
             </template>
+            <template v-else-if="isVideo">
+                <p class="mpi__body">
+                    Pega el enlace de un video tuyo de TikTok, YouTube o Instagram en cada producto.
+                    Cuando lo aprobemos, se verá en ebaemy.com junto a las fotos, con la insignia «▶ Video».
+                </p>
+                <ol class="mpi__steps">
+                    <li><strong>Entra a Tienda virtual › Productos</strong> y toca <strong>Editar</strong> en el producto.</li>
+                    <li>Baja hasta la sección <strong>«Video del producto»</strong> y tócala para abrirla.</li>
+                    <li>En TikTok, YouTube o Instagram, abre tu video y toca <strong>Compartir › Copiar enlace</strong>.</li>
+                    <li>Pégalo en <strong>«Enlace del video»</strong>, toca <strong>Vista previa</strong> y luego <strong>Enviar a aprobación</strong>.</li>
+                </ol>
+                <p class="mpi__stat">Un video por producto. Tus {{ data.published }} productos en ebaemy.com ya pueden tenerlo.</p>
+            </template>
             <template v-else-if="isAds">
                 <p class="mpi__body">
                     ebaemy crea la campaña por ti. Tú eliges qué anunciar, cuánto invertir y por cuántos días;
@@ -44,14 +59,14 @@
             </template>
         </div>
         <div class="mpi__actions">
-            <button type="button" class="mpi__btn" @click="go">{{ isShipping ? 'Configurar envíos' : (isReturns ? 'Completar política' : (isAds ? 'Ver cómo funciona' : 'Publicar mis productos')) }}</button>
+            <button type="button" class="mpi__btn" @click="go">{{ isShipping ? 'Configurar envíos' : (isReturns ? 'Completar política' : (isVideo ? 'Ir a mis productos' : (isAds ? 'Ver cómo funciona' : 'Publicar mis productos'))) }}</button>
             <button type="button" class="mpi__later" @click="later">Ahora no</button>
         </div>
     </div>
 </template>
 
 <script>
-const KEYS = { publish: 'aviso-marketplace-2026-10', shipping: 'aviso-envios-2026-10', returns: 'aviso-cambios-2026-10', ads: 'aviso-publicidad-2026-10' };
+const KEYS = { publish: 'aviso-marketplace-2026-10', shipping: 'aviso-envios-2026-10', returns: 'aviso-cambios-2026-10', ads: 'aviso-publicidad-2026-10', video: 'aviso-video-2026-12' };
 
 export default {
     name: 'MarketplaceInvite',
@@ -62,10 +77,12 @@ export default {
         isShipping() { return this.data && this.data.kind === 'shipping'; },
         isReturns() { return this.data && this.data.kind === 'returns'; },
         isAds() { return this.data && this.data.kind === 'ads'; },
+        isVideo() { return this.data && this.data.kind === 'video'; },
         title() {
             if (this.isShipping) return 'Confirma cómo envías tus productos';
             if (this.isReturns) return 'Publica tu política de cambios';
             if (this.isAds) return 'Anuncia tus productos en Facebook e Instagram';
+            if (this.isVideo) return 'Muestra tus productos en video';
             return 'Tus productos pueden llegar a más clientes';
         },
     },
@@ -85,6 +102,8 @@ export default {
             if (this.isReturns) { window.location.href = '/items_ecommerce?cambios=1'; return; }
             // Publicidad sí se marca: es un aviso, no una tarea pendiente.
             if (this.isAds) { this.mark('completed').then(() => { window.location.href = '/items_ecommerce?publicidad=1'; }); return; }
+            // Video: es un aviso, se marca; en Productos una guía señala «Editar».
+            if (this.isVideo) { this.mark('completed').then(() => { window.location.href = '/items_ecommerce?video=1'; }); return; }
             // Lleva a Productos, donde una guía señala «Publicar todos en Marketplace».
             this.mark('completed').then(() => { window.location.href = '/items_ecommerce?publicar=1'; });
         },
@@ -112,6 +131,8 @@ export default {
 .mpi__title { font-size: 17px; font-weight: 700; margin: 6px 0 4px; color: #312e81; }
 .mpi__body { font-size: 13.5px; line-height: 1.45; margin: 0 0 4px; color: #3730a3; }
 .mpi__stat { font-size: 13px; margin: 0; color: #4338ca; }
+.mpi__steps { margin: 6px 0 8px; padding-left: 20px; font-size: 13.5px; line-height: 1.5; color: #3730a3; }
+.mpi__steps li + li { margin-top: 3px; }
 .mpi__actions { display: flex; align-items: center; gap: 12px; flex: none; }
 .mpi__btn {
     border: 0; background: #4f46e5; color: #fff; font-weight: 600; font-size: 14px;
