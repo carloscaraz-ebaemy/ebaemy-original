@@ -73,6 +73,22 @@
     .mp-shopcat__count { display: none; }
 }
 
+/* ── Barra «Comprar varias a la vez» (listado de ofertas) ──
+   Tiene `hidden` hasta que se elige algo, pero su `display:flex` le ganaba
+   y salía siempre «0 seleccionados». Con la barra inferior, va encima. */
+.mp-bulk-bar[hidden] { display: none !important; }
+@media (max-width: 899px) {
+    .mp-bulk-bar {
+        bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+        padding: 10px 12px; gap: 8px; z-index: 1095;
+        border-radius: 14px 14px 0 0;
+    }
+    .mp-bulk-bar__info { font-size: 13px; }
+    .mp-bulk-bar__actions { width: 100%; }
+    .mp-bulk-bar__clear { flex: none; }
+    .mp-bulk-bar__add { flex: 1; min-height: 44px; }
+}
+
 /* ── 4. Fila de chips de resultados y categorías (tanda 3) ── */
 .mp-chipbar { display: none; }
 @media (max-width: 768px) {

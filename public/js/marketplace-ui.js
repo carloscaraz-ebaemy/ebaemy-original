@@ -1002,7 +1002,7 @@ try {
             var isDetailOnly = quickAdd && quickAdd.classList.contains('is-detail');
             if (isDetailOnly) {
                 // tiene variantes — no se puede agregar masivo, navegar al detalle
-                window.location.href = card.getAttribute('href');
+                window.location.href = card.getAttribute('data-href') || card.getAttribute('href');
                 return;
             }
             var id = quickAdd ? parseInt(quickAdd.getAttribute('data-listing-id'), 10) : null;
