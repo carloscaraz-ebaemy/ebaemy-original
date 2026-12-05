@@ -248,6 +248,9 @@
     @include('marketplace.partials.listing-card-styles')
 
     @include('marketplace.partials.shell-styles')
+    @unless($isEmbed)
+        @include('marketplace.partials.app-shell-styles')
+    @endunless
 
     @stack('styles')
 
@@ -477,6 +480,11 @@
             {{-- 'Vender en ebaemy' removido del navbar a pedido del usuario.
                  Acceso sigue disponible desde el footer (columna Vender). --}}
         </div>
+    </div>
+    {{-- Línea de envíos de la cabecera compacta (solo celular/tablet). --}}
+    <div class="mp-nav-ship">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        <span>Envíos a Lima y provincias · Pagas directo a la tienda</span>
     </div>
 
     {{-- Chip bar de categorías root OCULTA a pedido del usuario (2026-06-16).
@@ -830,6 +838,7 @@
 
 
 @unless($isEmbed)
+@include('marketplace.partials.app-tabbar')
 @include('marketplace.partials.assistant')
 
 {{-- Web Push: expone window.ebaemyEnablePush()/DisablePush() para botones.
