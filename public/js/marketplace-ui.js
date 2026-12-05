@@ -1224,6 +1224,9 @@ function mpRestoreCardImage(img, url) {
     document.addEventListener('click', function (e) {
         var card = e.target.closest && e.target.closest('.mp-card');
         if (!card || !card.dataset.href) return;
+        // Modo «Comprar varias a la vez»: el clic ELIGE la tarjeta (lo maneja
+        // el bloque de selección múltiple), no abre la ficha.
+        if (document.body.classList.contains('mp-bulk-mode')) return;
         // Si el target esta dentro de un elemento interactivo dentro
         // de la card (pero NO el seo-link invisible), no navegamos.
         var inner = e.target.closest(INTERACTIVE_SEL);
