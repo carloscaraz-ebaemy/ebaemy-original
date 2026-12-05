@@ -877,7 +877,7 @@ class ItemVariantController extends Controller
         // principal) más las dos extensiones por si el servidor cambió de WebP
         // a JPG entre subidas. Antes quedaban en disco _mp y _mobile.
         $candidatos = [$main];
-        foreach (['_medium', '_small', '_mp', '_mobile'] as $suf) {
+        foreach (['_medium', '_small', '_mp', '_mobile', '_detail'] as $suf) {
             foreach (['webp', 'jpg'] as $ext) {
                 $candidatos[] = $base . $suf . '.' . $ext;
             }

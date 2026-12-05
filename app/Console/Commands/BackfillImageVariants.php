@@ -72,7 +72,7 @@ class BackfillImageVariants extends Command
             $disk = ImageProcessingService::disk();
             $baseDir = ImageProcessingService::BASE_DIR;
 
-            $variants = ['marketplace' => '_mp', 'mobile' => '_mobile'];
+            $variants = ['marketplace' => '_mp', 'mobile' => '_mobile', 'detail' => '_detail'];
 
             foreach ($items as $itemId => $filename) {
                 $totalProcessed++;

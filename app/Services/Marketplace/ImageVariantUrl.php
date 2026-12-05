@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Storage;
 final class ImageVariantUrl
 {
     /** Sufijos de tamaño que se quitan antes de pedir otro. */
-    private const KNOWN_SUFFIXES = '/(_mp|_medium|-medium|_small|-small|_mobile)$/';
+    private const KNOWN_SUFFIXES = '/(_mp|_medium|-medium|_small|-small|_mobile|_detail)$/';
 
     /** @var array<string, bool> */
     private static array $exists = [];
