@@ -274,6 +274,30 @@
             'title'          => $listing->title,
             'posterFallback' => $mpHeroImage ?: $listing->image_url,
         ])->render() : '';
+
+        // Una miniatura «puerta» por variante con foto propia, detrás de las del
+        // producto (2026-12-05): tocarla elige esa variante (precio, stock y su
+        // galería). Sin esto las fotos de los otros colores no se veían hasta
+        // elegirlos. No se repite una foto que ya esté en la galería del
+        // producto, y una variante sin foto propia no tiene puerta.
+        $yaEnGaleria = array_map('strval', array_merge($galleryUrls, $galleryFullUrls, [$listing->image_url, $listing->image_full_url ?? null]));
+        $variantDoors = collect($variantMap ?? [])
+            ->filter(fn ($v) => !empty($v['own_image_url']) && !in_array($v['own_image_url'], $yaEnGaleria, true))
+            ->unique('own_image_url')
+            ->take(12)
+            ->map(fn ($v, $combo) => [
+                'id'    => $v['id'],
+                'combo' => $combo,
+                'name'  => $v['display_name'] ?? '',
+                'full'  => $v['own_image_url'],
+                'thumb' => \App\Services\Marketplace\ImageVariantUrl::sibling($v['own_image_url'], ['_small', '_medium']) ?: $v['own_image_url'],
+            ])->values();
+        $doorsHtml = $variantDoors->map(fn ($d) =>
+            '<button type="button" class="mp-gallery-thumb mp-gallery-thumb--variant" data-variant-id="' . (int) $d['id'] . '"'
+            . ' data-variant-combo="' . e($d['combo']) . '" title="' . e($d['name']) . '" aria-label="Ver ' . e($d['name']) . '">'
+            . '<img src="' . e($d['thumb']) . '" alt="" loading="lazy" data-full-image="' . e($d['full']) . '"'
+            . ' onerror="this.onerror=null;this.src=this.dataset.fullImage"></button>'
+        )->implode('');
     @endphp
     {{-- --side: las miniaturas van en columna a la IZQUIERDA de la principal
          (desde 600px), también con una sola imagen. Sin imagen no hay thumbs. --}}
@@ -294,6 +318,7 @@
                     $mpMainSrcset = collect([
                         [\App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_medium']), 512],
                         [\App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_mobile']), 640],
+                        [\App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_detail']), 960],
                     ])->filter(fn ($c) => $c[0] && $c[0] !== $mpMainSrc)
                       ->map(fn ($c) => $c[0] . ' ' . $c[1] . 'w')->values();
                 @endphp
@@ -324,6 +349,7 @@
                     </button>
                     @if($idx === 0){!! $pvThumb !!}@endif
                 @endforeach
+                {!! $doorsHtml !!}
             </div>
         @elseif($mpHeroImage)
             <div class="mp-gallery-thumbs">
@@ -331,6 +357,7 @@
                     <img src="{{ $mpHeroImage }}" alt="" data-full-image="{{ $listing->image_url ? $listing->image_full_url : $mpHeroImage }}">
                 </button>
                 {!! $pvThumb !!}
+                {!! $doorsHtml !!}
             </div>
         @endif
     </div>
@@ -535,8 +562,14 @@
                                     data-value-label="{{ $val->value }}"
                                     aria-pressed="false"
                                     title="{{ $val->value }}">
-                                    @if($colorMode && $val->image_url)
-                                        <img src="{{ $val->image_url }}" alt="{{ $val->value }}" loading="lazy">
+                                    @php
+                                        // Foto del valor: la suya o la de una variante que lo
+                                        // lleve ($valueImages, controller). Así el comprador ve
+                                        // los colores sin tocarlos uno por uno.
+                                        $valImg = $val->image_url ?: ($valueImages[$val->id] ?? null);
+                                    @endphp
+                                    @if($colorMode && $valImg)
+                                        <img src="{{ $valImg }}" alt="{{ $val->value }}" loading="lazy">
                                     @elseif($colorMode && $val->color_hex)
                                         <span class="mp-opt-value__hex" style="background:{{ $val->color_hex }}"></span>
                                     @else

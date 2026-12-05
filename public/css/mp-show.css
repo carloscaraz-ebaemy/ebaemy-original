@@ -426,3 +426,14 @@
 /* ── show (línea 2326) ── */
 .mp-related__rail.is-snappy,
     .mp-show-offers__scroll.is-snappy { scroll-snap-type: x mandatory; }
+
+/* Miniaturas «puerta» de variantes en la galería (2026-12-05): la foto de cada
+   color/modelo detrás de las del producto; tocarla elige esa variante. Una
+   marca pequeña las distingue de las fotos del producto que se está viendo. */
+.mp-gallery-thumb--variant { position: relative; }
+.mp-gallery-thumb--variant img { object-fit: cover; border-radius: 6px; }
+.mp-gallery-thumb--variant::after {
+    content: ''; position: absolute; right: 5px; bottom: 5px; width: 8px; height: 8px;
+    border-radius: 50%; background: var(--mp-primary, #0c7c75); border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.08);
+}

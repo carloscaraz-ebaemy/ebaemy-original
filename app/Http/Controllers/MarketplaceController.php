@@ -1883,6 +1883,7 @@ class MarketplaceController extends Controller
         $variants    = collect();
         $options     = collect();
         $variantMap  = []; // [option_value_id, option_value_id] join → variant_id
+        $valueImages = []; // option_value_id → foto de una variante que lo lleva (botones de color)
         $primaryValueIds = []; // option_value_ids de la variante is_primary
         if ($listing->has_variants) {
             $variants = $listing->variants()
@@ -1944,6 +1945,21 @@ class MarketplaceController extends Controller
                         'gallery'        => $this->variantGalleryForShow($v),
                         'display_name'   => $v->display_name,
                     ];
+                }
+
+                // Foto para el botón de cada valor de color que no trae imagen
+                // propia (los vendedores externos nunca la mandan; los tenants
+                // casi nunca la pintan): la de la primera variante CON STOCK que
+                // lleve ese valor, y si ninguna tiene stock, la de cualquiera.
+                // Sin esto el comprador veía «VINO», «NEGRO» en texto y tenía
+                // que tocar cada uno para ver el bolso (malle, 2026-12-05).
+                $ordenadas = $variants->sortByDesc(fn ($v) => (int) $v->stock > 0 ? 1 : 0);
+                foreach ($ordenadas as $v) {
+                    if (empty($v->image_url) || !$pivots->has($v->id)) continue;
+                    $thumb = \App\Services\Marketplace\ImageVariantUrl::sibling($v->image_url, ['_small', '_medium']) ?: $v->image_url;
+                    foreach ($pivots->get($v->id) as $row) {
+                        $valueImages[(int) $row->option_value_id] ??= $thumb;
+                    }
                 }
             }
         }
@@ -2146,7 +2162,7 @@ class MarketplaceController extends Controller
 
         return view('marketplace.show', compact(
             'listing', 'related', 'reviews', 'officialBreadcrumb', 'officialCategoryUrl',
-            'variants', 'options', 'variantMap', 'primaryValueIds',
+            'variants', 'options', 'variantMap', 'valueImages', 'primaryValueIds',
             'recentlyViewed',
             'sameStoreOffers', 'sameStoreLabel',
             'otherStoreOffers', 'otherStoreLabel',

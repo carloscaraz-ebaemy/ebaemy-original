@@ -81,6 +81,13 @@ try {
                 var btn = e.target.closest('.mp-gallery-thumb');
                 if (!btn || !galleryEl.contains(btn)) return;
                 e.preventDefault();
+                // Miniatura «puerta» de una variante: elegirla (el bloque de
+                // variantes pone precio, stock y SU galería). Sin ese bloque,
+                // al menos se ve la foto.
+                if (btn.hasAttribute('data-variant-id') && window.mpSelectVariant) {
+                    window.mpSelectVariant(parseInt(btn.getAttribute('data-variant-id'), 10));
+                    return;
+                }
                 if (btn.hasAttribute('data-mp-video')) {
                     if (!playVideo(btn)) return;
                 } else {
@@ -104,14 +111,30 @@ try {
         var videoThumbHtml = videoThumbEl ? videoThumbEl.outerHTML : '';
         var productMainSrc = mainImgEl ? mainImgEl.getAttribute('src') : null;
         var currentKey = 'product';
+        // Puertas de las variantes (una miniatura por variante con foto): con
+        // una variante elegida se muestran las de LAS DEMÁS tras su galería,
+        // para seguir comparando sin volver atrás.
+        var doorHtmlById = {};
+        if (thumbsBox) {
+            thumbsBox.querySelectorAll('.mp-gallery-thumb--variant').forEach(function (b) {
+                doorHtmlById[b.getAttribute('data-variant-id')] = b.outerHTML;
+            });
+        }
+        function otherDoorsHtml(currentId) {
+            return Object.keys(doorHtmlById).filter(function (id) {
+                return String(id) !== String(currentId);
+            }).map(function (id) { return doorHtmlById[id]; }).join('');
+        }
         function esc(s) {
             return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
                 .replace(/</g, '&lt;').replace(/>/g, '&gt;');
         }
-        window.mpSetGallery = function (items) {
+        window.mpSetGallery = function (items, currentVariantId) {
             var key = (items && items.length) ? items.map(function (i) { return i.full; }).join('|') : 'product';
+            key += '#' + (currentVariantId || '');
             if (key === currentKey) return;
             currentKey = key;
+            if (key.indexOf('product#') === 0) key = 'product';
             if (!mainImgEl) return;
             stopVideo();
             if (key === 'product') {
@@ -132,6 +155,7 @@ try {
                     if (first) first.insertAdjacentHTML('afterend', videoThumbHtml);
                     else thumbsBox.insertAdjacentHTML('beforeend', videoThumbHtml);
                 }
+                thumbsBox.insertAdjacentHTML('beforeend', otherDoorsHtml(currentVariantId));
             }
             showMain(items[0].full);
         };
@@ -159,7 +183,9 @@ try {
             function collect() {
                 galleryImgs = [];
                 thumbList().forEach(function (b) {
-                    if (b.hasAttribute('data-mp-video')) return;
+                    // Ni el video ni las puertas de otras variantes: el visor
+                    // recorre las fotos de lo que se está viendo.
+                    if (b.hasAttribute('data-mp-video') || b.hasAttribute('data-variant-id')) return;
                     var im = b.querySelector('img');
                     if (im) galleryImgs.push(im.dataset.fullImage || im.src);
                 });
@@ -485,9 +511,9 @@ try {
                     // imágenes grandes de la página con la foto de la variante.
                     if (window.mpSetGallery) {
                         if (v.gallery && v.gallery.length) {
-                            window.mpSetGallery(v.gallery);
+                            window.mpSetGallery(v.gallery, v.id);
                         } else if (v.own_image_url) {
-                            window.mpSetGallery([{ thumb: v.own_image_url, full: v.own_image_url }]);
+                            window.mpSetGallery([{ thumb: v.own_image_url, full: v.own_image_url }], v.id);
                         } else {
                             window.mpSetGallery(null);
                         }
@@ -545,18 +571,24 @@ try {
                 // inactiva, que no está en el mapa) se ignora y se entra sin
                 // selección. La variante agotada también se marca, para que el
                 // comprador vea por qué no la puede comprar.
-                function preselectFromUrl() {
-                    var m = /[?&]variant=(\d+)/.exec(window.location.search);
-                    if (!m) return;
-                    var wanted = parseInt(m[1], 10);
+                function selectVariantById(wanted) {
                     for (var combo in variantMap) {
                         if (!variantMap[combo] || variantMap[combo].id !== wanted) continue;
                         combo.split('-').forEach(function (valId) {
                             var b = optsBox.querySelector('.mp-opt-value[data-value-id="' + valId + '"]');
                             if (b) choose(b, true);
                         });
-                        return;
+                        return true;
                     }
+                    return false;
+                }
+                // Las miniaturas «puerta» de la galería eligen la variante desde aquí.
+                window.mpSelectVariant = selectVariantById;
+
+                function preselectFromUrl() {
+                    var m = /[?&]variant=(\d+)/.exec(window.location.search);
+                    if (!m) return;
+                    selectVariantById(parseInt(m[1], 10));
                 }
 
                 // Init: SIN selección (o la de ?variant=).
