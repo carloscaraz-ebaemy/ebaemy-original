@@ -23,6 +23,7 @@ class ExternalSellerController extends Controller
         return [
             'ok'           => true,
             'seller'       => $seller->name,
+            'fqdn'         => $seller->fqdn,
             'status'       => $seller->status,
             'status_label' => $seller->statusLabel(),
             'admin_notes'  => $seller->status === 'approved' ? null : $seller->admin_notes,

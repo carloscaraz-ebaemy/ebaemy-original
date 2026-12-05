@@ -9,9 +9,18 @@ Tiendas que **no son tenants de ebaemy** (hoy, los tenants de PRO 9 en devaemy.c
 - Los procesos que entran a la BD de un tenant (sync, cupones, estados, comandos) ya saltan los hostnames sin website.
 - Si un subdominio coincide con un tenant de ebaemy, la página de tienda muestra el tenant.
 
-## Alta y aprobación
+## Alta por API key (forma actual)
 
-La tienda se registra sola. En PRO 9 está en **Tienda Virtual → Configuración → Canales → «Publicar en ebaemy.com»**:
+1. El administrador entra a **/admin/marketplace/tiendas-externas** y en **Nueva tienda** escribe el dominio de su PRO 9 y el nombre. La tienda queda **aprobada**.
+2. ebaemy muestra **una sola vez** la **API key**: `{api_key}.{secreto}` (por ejemplo `mk_…32….<48 caracteres>`). Se entrega al dueño por un canal privado.
+3. En PRO 9, **Tienda Virtual → Configuración → Canales → Marketplace ebaemy.com**, el dueño pega la API key y pulsa **Conectar**. PRO 9 la prueba con `ping` y solo la guarda si es válida **y** si el `fqdn` que devuelve ebaemy es el de esa tienda.
+4. **🔑 Nueva API key** (por tienda) genera otro secreto: la anterior deja de funcionar al instante y la tarjeta de PRO 9 avisa que hay que pegar la nueva.
+
+## Alta por llave de plataforma (anterior, solo compatibilidad)
+
+Las tiendas conectadas así siguen funcionando: tienen su propia clave y secreto igual que las de API key. La interfaz de PRO 9 ya no ofrece este botón; cuando no quede ninguna tienda que dependa de él se puede retirar `sellers/register` y la llave de plataforma.
+
+La tienda se registraba sola. En PRO 9 estaba en **Tienda Virtual → Configuración → Canales → «Publicar en ebaemy.com»**:
 
 1. PRO 9 llama a `POST /api/marketplace/v1/sellers/register` firmado con la **llave de plataforma**. Esa llave es la misma en los dos `.env`:
    - ebaemy: `MARKETPLACE_PRO9_KEY`, `MARKETPLACE_PRO9_SECRET`, `MARKETPLACE_PRO9_DOMAIN=devaemy.com`
@@ -45,7 +54,7 @@ X-Signature:  hex(HMAC-SHA256(secreto, "{timestamp}\n{cuerpo crudo}"))
 | Método | Ruta | Uso |
 |---|---|---|
 | POST | `sellers/register` | (llave de **plataforma**) La tienda pide vender; devuelve su clave y secreto y queda `pending` |
-| GET | `ping` | Probar credenciales; devuelve `status`, `admin_notes` y `store_url` |
+| GET | `ping` | Probar credenciales; devuelve `fqdn`, `status`, `admin_notes` y `store_url` |
 | POST | `listings/batch` | Hasta 50 productos `{remote_item_id, publishable, payload}` por petición |
 | GET | `categories` | Árbol de categorías (PRO 9 lo copia por `full_slug`) |
 | PUT | `listings/{remote_item_id}` | Crear/actualizar producto: `{seller, listing, options, variants}` |

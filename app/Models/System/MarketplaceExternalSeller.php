@@ -41,6 +41,24 @@ class MarketplaceExternalSeller extends Model
         return $this->belongsTo(Hostname::class);
     }
 
+    /**
+     * API key que se entrega a la tienda: «{api_key}.{secreto}» en una sola
+     * cadena para copiar y pegar en su sistema (PRO 9 la separa). El secreto
+     * se guarda cifrado; la llave completa solo se muestra al generarla.
+     */
+    public static function composeApiKey(string $apiKey, string $secret): string
+    {
+        return $apiKey . '.' . $secret;
+    }
+
+    /** Genera un secreto nuevo (invalida la API key anterior) y devuelve la API key completa. */
+    public function rotateApiKey(): string
+    {
+        $secret = \Illuminate\Support\Str::random(48);
+        $this->forceFill(['api_secret' => $secret])->save();
+        return self::composeApiKey($this->api_key, $secret);
+    }
+
     public static function forHostname(?int $hostnameId): ?self
     {
         return $hostnameId ? static::where('hostname_id', $hostnameId)->first() : null;

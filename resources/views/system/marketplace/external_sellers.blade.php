@@ -36,6 +36,18 @@
 .xs-btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
 .xs-btn.go{background:var(--ok);border-color:var(--ok);color:#fff}
 .xs-btn.bad{color:var(--bad);border-color:#fecaca}
+.xs-new{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin-bottom:16px}
+.xs .xs-new h3{font-size:15px;font-weight:700;margin:0 0 4px}
+.xs-new p{color:var(--mut);font-size:13px;margin:0 0 12px}
+.xs-new-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.xs-new-grid input{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13.5px;min-height:40px}
+.xs-new-grid button{min-height:40px}
+.xs-key{background:#0f172a;color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.xs-key b{display:block;font-size:14px;margin-bottom:6px}
+.xs-key small{display:block;color:#cbd5e1;font-size:12.5px;margin-top:8px}
+.xs-key-row{display:flex;gap:8px;flex-wrap:wrap}
+.xs-key code{flex:1;min-width:0;background:#1e293b;border-radius:9px;padding:10px 12px;font-size:13px;color:#fde68a;word-break:break-all;user-select:all}
+.xs-key button{border:0;background:#fbbf24;color:#0f172a;font-weight:700;border-radius:9px;padding:0 16px;min-height:40px;cursor:pointer}
 .xs-empty{background:#fff;border:1px dashed var(--line);border-radius:16px;padding:36px;text-align:center;color:var(--mut)}
 </style>
 @endpush
@@ -45,11 +57,34 @@
 <div class="xs">
     <div class="xs-head">
         <h1>🏪 Tiendas PRO 9</h1>
-        <p>Tiendas de PRO 9 que pidieron vender en el marketplace con el botón «Publicar en ebaemy.com». Mientras estén por aprobar pueden enviar sus productos, pero no se ven. Al aprobar una tienda, sus productos salen a la venta de inmediato; al rechazarla o suspenderla, se ocultan.</p>
+        <p>Tiendas de PRO 9 que venden en el marketplace. Para conectar una tienda, créala aquí y entrégale su <b>API key</b>: la pega en su PRO 9, en Tienda Virtual → Configuración → Canales → Marketplace ebaemy.com. Al aprobar una tienda sus productos salen a la venta; al suspenderla, se ocultan.</p>
     </div>
 
     @if(session('ok'))<div class="xs-alert ok">{{ session('ok') }}</div>@endif
     @if(isset($errors) && $errors->any())<div class="xs-alert bad">{{ $errors->first() }}</div>@endif
+
+    @if($nk = session('new_key'))
+        <div class="xs-key" role="status">
+            <b>🔑 API key de la tienda</b>
+            <div class="xs-key-row">
+                <code id="xsNewKey">{{ $nk['key'] }}</code>
+                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('xsNewKey').innerText).then(function(){ this.innerText='¡Copiada!' }.bind(this))">Copiar</button>
+            </div>
+            <small>Se muestra una sola vez. Entrégala por un canal privado (WhatsApp directo al dueño). Si se pierde, genera otra.</small>
+        </div>
+    @endif
+
+    <form method="POST" action="{{ route('system.marketplace.external_sellers.store') }}" class="xs-new">
+        @csrf
+        <h3>Nueva tienda</h3>
+        <p>Dominio de su PRO 9 (por ejemplo <code>mitienda.devaemy.com</code>). Queda aprobada y recibe su API key.</p>
+        <div class="xs-new-grid">
+            <input type="text" name="fqdn" value="{{ old('fqdn') }}" placeholder="Dominio de la tienda" required maxlength="190" aria-label="Dominio de la tienda">
+            <input type="text" name="name" value="{{ old('name') }}" placeholder="Nombre de la tienda" required maxlength="160" aria-label="Nombre de la tienda">
+            <input type="text" name="contact_phone" value="{{ old('contact_phone') }}" placeholder="WhatsApp (opcional)" maxlength="30" aria-label="WhatsApp">
+            <button class="xs-btn go">Crear y generar API key</button>
+        </div>
+    </form>
 
     <nav class="xs-tabs">
         <a href="{{ route('system.marketplace.external_sellers') }}" class="xs-tab {{ $status ? '' : 'on' }}">Todas</a>
@@ -75,7 +110,7 @@
                             @if($s->contact_phone) · <a href="https://wa.me/{{ $phone }}" target="_blank" rel="noopener">WhatsApp {{ $s->contact_phone }}</a>@endif
                             @if($s->contact_email) · {{ $s->contact_email }}@endif
                         </small>
-                        <small>Pidió el {{ $s->created_at->format('d/m/Y H:i') }}@if($s->reviewed_at) · revisada el {{ $s->reviewed_at->format('d/m/Y H:i') }}@endif</small>
+                        <small>Alta el {{ $s->created_at->format('d/m/Y H:i') }}@if($s->reviewed_at) · revisada el {{ $s->reviewed_at->format('d/m/Y H:i') }}@endif</small>
                     </div>
                 </div>
                 <div class="xs-num">
@@ -97,6 +132,8 @@
                 @if($s->status === 'pending')
                     <button class="xs-btn bad" name="status" value="rejected">Rechazar</button>
                 @endif
+                <button class="xs-btn" formaction="{{ route('system.marketplace.external_sellers.rotate_key', $s->id) }}" formnovalidate
+                        onclick="return confirm('Se genera una API key nueva y la anterior deja de funcionar. La tienda tendrá que pegar la nueva. ¿Continuar?')">🔑 Nueva API key</button>
                 @if($s->status === 'approved')
                     <button class="xs-btn bad" name="status" value="suspended"
                             onclick="return confirm('Sus productos dejarán de verse en el marketplace. ¿Suspender?')">Suspender</button>
@@ -106,7 +143,7 @@
     @empty
         <div class="xs-empty">
             Todavía no hay tiendas {{ $status ? 'en «' . (Seller::STATUSES[$status] ?? $status) . '»' : 'de PRO 9' }}.<br>
-            Aparecen aquí cuando un tenant pulsa «Publicar en ebaemy.com» en su PRO 9.
+            Créala arriba con su dominio y entrégale su API key.
         </div>
     @endforelse
 
