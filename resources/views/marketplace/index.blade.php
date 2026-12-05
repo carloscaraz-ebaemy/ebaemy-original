@@ -249,41 +249,47 @@
          El select de ordenar usa los mismos hidden inputs que la versin
          desktop pero hace submit nativo (el browser muestra el picker
          nativo en mobile, mejor UX que un custom dropdown). --}}
-    <div class="mp-mobile-topbar">
-        <form method="GET" action="{{ route('marketplace.index') }}" class="mp-mobile-topbar__sort">
-            @if($q)        <input type="hidden" name="q"        value="{{ $q }}">        @endif
-            @if($category) <input type="hidden" name="category" value="{{ $category }}"> @endif
-            @if(!empty($officialCatId)) <input type="hidden" name="official_category_id" value="{{ $officialCatId }}"> @endif
-            @if($priceMin !== null) <input type="hidden" name="price_min" value="{{ $priceMin }}"> @endif
-            @if($priceMax !== null) <input type="hidden" name="price_max" value="{{ $priceMax }}"> @endif
-            @if($shopSubdomain)        <input type="hidden" name="shop"     value="{{ $shopSubdomain }}"> @endif
-            @if(!empty($onOfferOnly))  <input type="hidden" name="on_offer" value="1"> @endif
-            @if(!empty($verifiedOnly)) <input type="hidden" name="verified" value="1"> @endif
-            @if(!empty($inStockOnly))  <input type="hidden" name="in_stock" value="1"> @endif
-            @if(!empty($packsOnly))    <input type="hidden" name="packs"    value="1"> @endif
-            <label class="mp-mobile-topbar__btn mp-mobile-topbar__btn--sort">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 6h18M6 12h12M10 18h4"/>
-                </svg>
-                <select name="sort" onchange="this.form.submit()" aria-label="Ordenar">
-                    <option value="relevance" {{ $sort === 'relevance'  ? 'selected' : '' }}>Relevancia</option>
-                    <option value="price_asc" {{ $sort === 'price_asc'  ? 'selected' : '' }}>Precio: menor a mayor</option>
-                    <option value="price_desc"{{ $sort === 'price_desc' ? 'selected' : '' }}>Precio: mayor a menor</option>
-                    <option value="newest"    {{ $sort === 'newest'     ? 'selected' : '' }}>Ms recientes</option>
-                </select>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="6 9 12 15 18 9"/>
-                </svg>
-            </label>
+    {{-- Fila de chips «como app» (tanda 3 del rediseño, 2026-12-05). Solo
+         celular (≤768 px): Ordenar, Filtros y tres atajos que se prenden y
+         apagan con un toque. Va en el flujo y se queda pegada bajo la
+         cabecera al bajar. En el inicio con vitrina no sale: ahí no hay nada
+         que filtrar todavía. Reemplaza a la barra .mp-mobile-topbar. --}}
+    @unless($isShowcaseHome)
+    @php
+        $chipQuery = request()->except(['page']);
+        $chipToggle = function (string $key) use ($chipQuery) {
+            $p = $chipQuery;
+            if (!empty($p[$key])) unset($p[$key]); else $p[$key] = 1;
+            return route('marketplace.index', $p);
+        };
+        $chipSortLabels = ['relevance' => 'Relevancia', 'price_asc' => 'Menor precio', 'price_desc' => 'Mayor precio', 'newest' => 'Más recientes'];
+        $chipFilterCount = (int) !empty($category) + (int) !empty($officialCatId) + (int) !empty($brand)
+            + (int) ($priceMin !== null || $priceMax !== null) + (int) !empty($shopSubdomain) + (int) !empty($packsOnly);
+    @endphp
+    <div class="mp-chipbar" role="toolbar" aria-label="Ordenar y filtrar">
+        <form method="GET" action="{{ route('marketplace.index') }}" class="mp-chip mp-chip--sort {{ ($sort && $sort !== 'relevance') ? 'is-on' : '' }}">
+            @foreach($chipQuery as $k => $v)
+                @if($k !== 'sort' && !is_array($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
+            @endforeach
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
+            <span>{{ $chipSortLabels[$sort] ?? 'Relevancia' }}</span>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            <select name="sort" onchange="this.form.submit()" aria-label="Ordenar">
+                @foreach($chipSortLabels as $val => $lab)
+                    <option value="{{ $val }}" {{ ($sort ?: 'relevance') === $val ? 'selected' : '' }}>{{ $lab }}</option>
+                @endforeach
+            </select>
         </form>
-        <button type="button" class="mp-mobile-topbar__btn mp-mobile-topbar__btn--filters"
+        <button type="button" class="mp-chip {{ $chipFilterCount ? 'is-on' : '' }}"
                 onclick="document.getElementById('mpFilters').classList.add('is-open'); document.body.style.overflow='hidden';">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
-            </svg>
-            Filtros{{ $hasFilters ? ' ' : '' }}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span>Filtros{{ $chipFilterCount ? ' (' . $chipFilterCount . ')' : '' }}</span>
         </button>
+        <a href="{{ $chipToggle('on_offer') }}" class="mp-chip {{ !empty($onOfferOnly) ? 'is-on' : '' }}" @if(!empty($onOfferOnly)) aria-pressed="true" @endif>Ofertas</a>
+        <a href="{{ $chipToggle('in_stock') }}" class="mp-chip {{ !empty($inStockOnly) ? 'is-on' : '' }}" @if(!empty($inStockOnly)) aria-pressed="true" @endif>Con stock</a>
+        <a href="{{ $chipToggle('verified') }}" class="mp-chip {{ !empty($verifiedOnly) ? 'is-on' : '' }}" @if(!empty($verifiedOnly)) aria-pressed="true" @endif>Tiendas verificadas</a>
     </div>
+    @endunless
 
 
     <aside class="mp-filters-card" id="mpFilters">
@@ -572,14 +578,14 @@
                 }
                 $activeFilters[] = ['label' => $priceLabel, 'url' => $removeUrl('price_min', 'price_max')];
             }
-            if ($onOfferOnly)  $activeFilters[] = ['label' => '⚡ Oferta',    'url' => $removeUrl('on_offer')];
-            if ($verifiedOnly) $activeFilters[] = ['label' => '✓ Verificada', 'url' => $removeUrl('verified')];
-            if ($inStockOnly)  $activeFilters[] = ['label' => '📦 Con stock', 'url' => $removeUrl('in_stock')];
+            if ($onOfferOnly)  $activeFilters[] = ['label' => '⚡ Oferta',    'url' => $removeUrl('on_offer'), 'chip' => true];
+            if ($verifiedOnly) $activeFilters[] = ['label' => '✓ Verificada', 'url' => $removeUrl('verified'), 'chip' => true];
+            if ($inStockOnly)  $activeFilters[] = ['label' => '📦 Con stock', 'url' => $removeUrl('in_stock'), 'chip' => true];
             if ($packsOnly)    $activeFilters[] = ['label' => '🎁 Pack',      'url' => $removeUrl('packs')];
             if (!empty($brand)) $activeFilters[] = ['label' => '🔖 ' . $brand, 'url' => $removeUrl('brand')];
             if ($sort && $sort !== 'relevance') {
                 $sortLabels = ['price_asc' => 'Precio ↑', 'price_desc' => 'Precio ↓', 'newest' => 'Más recientes'];
-                $activeFilters[] = ['label' => '↕ ' . ($sortLabels[$sort] ?? $sort), 'url' => $removeUrl('sort')];
+                $activeFilters[] = ['label' => '↕ ' . ($sortLabels[$sort] ?? $sort), 'url' => $removeUrl('sort'), 'chip' => true];
             }
         @endphp
 
@@ -588,7 +594,8 @@
                 <span class="mp-active-filters__label">Filtros:</span>
                 <div class="mp-active-filters__pills">
                     @foreach($activeFilters as $f)
-                        <a href="{{ $f['url'] }}" class="mp-pill" title="Quitar este filtro">
+                        {{-- 'chip' = ya lo muestra la fila de chips del celular (se oculta ahí). --}}
+                        <a href="{{ $f['url'] }}" class="mp-pill {{ !empty($f['chip']) ? 'mp-pill--chip' : '' }}" title="Quitar este filtro">
                             <span class="mp-pill__text">{{ $f['label'] }}</span>
                             <svg class="mp-pill__x" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
                                 <line x1="6" y1="6" x2="18" y2="18"/>

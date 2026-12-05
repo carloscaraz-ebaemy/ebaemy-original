@@ -371,8 +371,16 @@ try {
                         // válida o sin stock sí se desactiva: nunca añade.
                         stickyBtn.disabled = !ok && !choosing;
                         stickyBtn.style.opacity = (ok || choosing) ? '' : '.55';
-                        setBuyLabel(stickyBtn, choosing, 'Añadir', 'Elige un modelo ↑');
-                        stickyBtn.setAttribute('aria-label', choosing ? 'Elige un modelo' : 'Añadir al carrito');
+                        setBuyLabel(stickyBtn, choosing, 'Agregar', 'Elige un modelo ↑');
+                        stickyBtn.setAttribute('aria-label', choosing ? 'Elige un modelo' : 'Agregar al carrito');
+                    }
+                    // «Comprar ahora» de la barra fija: se esconde mientras falta
+                    // elegir (manda «Elige un modelo ↑») y nunca compra sin stock.
+                    var stickyBuy = document.getElementById('mpStickyBuyBtn');
+                    if (stickyBuy) {
+                        stickyBuy.hidden = choosing;
+                        stickyBuy.disabled = !ok && !choosing;
+                        stickyBuy.style.opacity = (ok || choosing) ? '' : '.55';
                     }
                     var msg = document.getElementById('mpComboMsg');
                     if (msg) msg.style.display = (v || choosing) ? 'none' : '';

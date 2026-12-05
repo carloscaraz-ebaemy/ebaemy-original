@@ -73,6 +73,106 @@
     .mp-shopcat__count { display: none; }
 }
 
+/* ── 4. Fila de chips de resultados y categorías (tanda 3) ── */
+.mp-chipbar { display: none; }
+@media (max-width: 768px) {
+    .mp-chipbar {
+        display: flex; gap: 8px; align-items: center;
+        position: sticky; top: 74px; z-index: 40;
+        margin: -4px calc(-1 * clamp(12px, 3vw, 24px)) 10px;
+        padding: 8px clamp(12px, 3vw, 24px);
+        background: var(--mp-bg, #f4f6f5);
+        overflow-x: auto; overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+                mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    }
+    .mp-chipbar::-webkit-scrollbar { display: none; }
+    .mp-chip {
+        flex: none; position: relative;
+        display: inline-flex; align-items: center; gap: 5px;
+        min-height: 36px; padding: 0 13px; margin: 0;
+        border-radius: 999px; border: 1px solid #d9e2df; background: #fff;
+        color: #1b2a28; font: inherit; font-size: 13px; font-weight: 600; line-height: 1;
+        text-decoration: none; white-space: nowrap; cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .mp-chip:hover { color: #1b2a28; text-decoration: none; }
+    .mp-chip.is-on { background: var(--mp-primary, #0c7c75); border-color: var(--mp-primary, #0c7c75); color: #fff; }
+    .mp-chip:focus-visible { outline: 2px solid var(--mp-primary, #0c7c75); outline-offset: 2px; }
+    .mp-chip--sort select {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        opacity: 0; border: 0; font-size: 16px; cursor: pointer;
+        -webkit-appearance: none; appearance: none;
+    }
+    .mp-chip--sort select:focus-visible { opacity: 0; }
+    .mp-chip--sort:focus-within { outline: 2px solid var(--mp-primary, #0c7c75); outline-offset: 2px; }
+
+    /* Filtros activos: sin el cuadro «FILTROS:», solo la fila de píldoras. */
+    .mp-active-filters { background: none; border: 0; padding: 0; margin: 0 0 10px; box-shadow: none; }
+    .mp-active-filters__label { display: none; }
+    .mp-active-filters .mp-pill--chip { display: none; }
+    .mp-active-filters:not(:has(.mp-pill:not(.mp-pill--chip))) { display: none; }
+    .mp-active-filters__clear {
+        border: 0; background: none; padding: 6px 4px; min-height: 0;
+        font-size: 12.5px; font-weight: 700; color: #b91c1c; width: auto;
+    }
+}
+
+/* ── 5. Ficha del producto «como app» (tanda 3) ──
+   Foto a todo el ancho, precio y nombre primero, y la barra de compra
+   (WhatsApp · Agregar · Comprar ahora) siempre visible. El `body` delante
+   sube la especificidad sobre mp-show.css, que se carga después. */
+@media (max-width: 767px) {
+    body .mp-breadcrumb:has(+ .mp-detail) { display: none; }
+    body .mp-container:has(> .mp-detail) { padding-top: 0; }
+    body .mp-detail {
+        margin: 0 calc(-1 * clamp(12px, 3vw, 24px));
+        padding: 0; gap: 0;
+        border: 0; border-radius: 0; box-shadow: none; background: transparent;
+    }
+    body .mp-detail .mp-gallery { background: #fff; gap: 8px; padding-bottom: 10px; }
+    body .mp-detail .mp-gallery-main { border: 0; border-radius: 0; }
+    body .mp-detail .mp-gallery-thumbs { padding: 0 12px; gap: 6px; }
+    body .mp-detail .mp-gallery-thumb { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 10px; }
+    body .mp-detail-info {
+        display: flex; flex-direction: column;
+        background: #fff; margin-top: 8px; padding: 14px 14px 18px;
+    }
+    body .mp-detail-info > .mp-price-box { order: -2; margin-bottom: 10px; }
+    body .mp-detail-info > div:has(> h1) { order: -1; }
+    body .mp-detail-info > .mp-shop-link { align-self: flex-start; }
+
+    body .mp-mobile-sticky-cta {
+        display: flex !important; transform: none !important;
+        gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    }
+    body .mp-mobile-sticky-cta__info { display: none; }
+    .mp-sticky-wa {
+        flex: none; width: 46px; height: 46px; border-radius: 12px;
+        display: grid; place-items: center;
+        border: 1.5px solid #16a34a; background: #fff; color: #15803d;
+        cursor: pointer; padding: 0;
+    }
+    .mp-sticky-wa--chat { border-color: #d9e2df; color: #1b2a28; }
+    body .mp-mobile-sticky-cta__btn {
+        flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 10px; border-radius: 12px;
+        background: #fff; color: var(--mp-primary, #0c7c75); border: 1.5px solid var(--mp-primary, #0c7c75);
+        font-size: 14px;
+    }
+    body .mp-mobile-sticky-cta__btn:hover { background: #fff; }
+    .mp-sticky-buy {
+        flex: 1.25 1 0; min-width: 0; min-height: 46px; padding: 0 10px; border-radius: 12px;
+        background: var(--mp-primary, #0c7c75); color: #fff; border: 0;
+        font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .mp-sticky-buy[hidden] { display: none; }
+    .mp-sticky-buy:active, body .mp-mobile-sticky-cta__btn:active { transform: scale(.97); }
+    body:has(.mp-mobile-sticky-cta) { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+    body:has(.mp-mobile-sticky-cta) .mp-ai { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+    body:has(.mp-mobile-sticky-cta) .mp-consent { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+}
+
 @media (max-width: 700px) {
     /* ── 3. Ofertas del día como carril en el inicio ── */
     .mp-offers-block { display: block; }

@@ -86,6 +86,8 @@
         border: 2px solid #fff; box-sizing: content-box;
     }
 
+    /* «Ver carrito» flotante del listado: el carrito ya está en la barra. */
+    .mp-mobile-actionbar { display: none !important; }
     /* Espacio para la barra y lo que flota encima de ella. */
     body { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
     .mp-ai { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); right: 12px; }
