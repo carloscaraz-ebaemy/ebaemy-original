@@ -101,11 +101,29 @@ class MarketplaceEnforceShipping extends Command
                 continue;
             }
 
+            // Seguro: no se pausa a quien no recibió NINGÚN aviso entregado
+            // (SMTP caído o WhatsApp de plataforma sin configurar). En ese caso
+            // se alerta al SuperAdmin y se vuelve a intentar mañana.
+            $contact = $contacts->resolve($client);
+            $avisado = \App\Models\System\MarketplaceNotification::where('kind', 'shipping_missing')
+                ->where('status', 'sent')
+                ->whereIn('recipient', array_values(array_filter([$contact['phone'] ?? null, $contact['email'] ?? null])))
+                ->exists();
+            if (!$avisado) {
+                $this->warn("· {$fqdn}: gracia vencida pero ningún aviso llegó (canales caídos): NO se pausa, se alerta al SuperAdmin");
+                if (!$dry) {
+                    $notifier->adminAlert('shipping_enforce_blocked', "No se pudo avisar a {$fqdn}: publica sin política de envío",
+                        ["Venció la gracia de {$graceDays} días pero ningún WhatsApp ni correo le llegó (revisa /admin/whatsapp y el SMTP).", "Sus {$n} listings siguen activos hasta que un aviso le llegue."]);
+                    $notifier->storeShippingMissing($client, $contact, (int) $n, $graceDays, 0);
+                }
+                continue;
+            }
+
             $this->info("· {$fqdn}: gracia vencida → se pausan {$n} listings hasta que confirme envíos");
             if (!$dry) {
                 MarketplaceListing::where('hostname_id', $hostnameId)->where('is_active', 1)->update(['is_active' => 0]);
                 try { \App\Services\Marketplace\HomeShowcase::forget(); } catch (\Throwable $_) {}
-                $notifier->storePaused($client, $contacts->resolve($client), (int) $n);
+                $notifier->storePaused($client, $contact, (int) $n);
                 Log::warning('marketplace enforce-shipping: listings pausados', ['tenant' => $fqdn, 'n' => $n]);
             }
         }

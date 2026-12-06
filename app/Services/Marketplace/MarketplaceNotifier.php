@@ -248,7 +248,8 @@ class MarketplaceNotifier
         $url  = 'https://' . $fqdn . '/items_ecommerce?envios=1';
         $plazo = $restan === null
             ? "Tienes {$graceDays} días para confirmarla."
-            : ($restan <= 1 ? 'Mañana se pausan tus productos en ebaemy.com si no la confirmas.' : "Quedan {$restan} días antes de que se pausen.");
+            : ($restan <= 0 ? 'El plazo ya venció: tus productos se pausarán en ebaemy.com si no la confirmas.'
+                : ($restan <= 1 ? 'Mañana se pausan tus productos en ebaemy.com si no la confirmas.' : "Quedan {$restan} días antes de que se pausen."));
         $msg  = "🚚 *Tus {$listings} productos en ebaemy.com no tienen política de envío*\n\n";
         $msg .= "El comprador no sabe cuánto cuesta ni cuándo llega, y Google no acepta el catálogo sin envío. Se confirma una sola vez (Lima, provincias, recojo) y tarda 2 minutos.\n";
         $msg .= "{$plazo}\n\n👉 {$url}";
