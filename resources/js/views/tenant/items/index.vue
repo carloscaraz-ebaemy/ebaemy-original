@@ -161,6 +161,15 @@
                 </button>
             </div>
         </div>
+        <!-- Guía de novedades (2026-12): señala el chip «Sin descripción» una
+             vez por usuario. Solo arranca si el chip existe (hay productos sin
+             texto); FeatureTour descarta los pasos sin destino en pantalla. -->
+        <feature-tour
+            v-if="channelStats.no_description > 0"
+            tour-key="descripcion-producto-2026-12"
+            :delay="1200"
+            :steps="tourDescripcionSteps"
+        ></feature-tour>
         <!-- Widget stats por canal (Fase 7) — chips clickeables que aplican el filtro -->
         <div v-if="channelStats.total > 0" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:12px 14px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;align-items:center">
             <div style="font-size:12px;color:#6b7280;font-weight:500;margin-right:4px">Catálogo:</div>
@@ -190,7 +199,7 @@
             </a>
             <!-- Publicados sin texto para el comprador: Google no los muestra. -->
             <a v-if="channelStats.no_description > 0" href="#" @click.prevent="applyChannelFilter('no_description')"
-               :class="['cs-chip', 'cs-chip--warn', activeChannel === 'no_description' ? 'cs-chip--active' : '']"
+               :class="['cs-chip', 'cs-chip--warn', 'cs-chip--nodesc', activeChannel === 'no_description' ? 'cs-chip--active' : '']"
                title="Productos publicados con menos de 120 caracteres de descripción. Sin texto, Google casi nunca los muestra.">
                 ✍️ Sin descripción <strong>{{ channelStats.no_description }}</strong>
             </a>
@@ -979,6 +988,7 @@
 </style>
 <script>
 import ItemsForm from "./form.vue";
+import FeatureTour from "../../../components/FeatureTour.vue";
 import WarehousesDetail from "./partials/warehouses.vue";
 import ItemsImport from "./import.vue";
 import ItemsImportListPrice from "./partials/import_list_price.vue";
@@ -1002,6 +1012,7 @@ export default {
     mixins: [deletable, itemRemoval],
     components: {
         ItemsForm,
+        FeatureTour,
         ItemsImport,
         ItemsExport,
         ItemsExportWp,
@@ -1043,6 +1054,11 @@ export default {
 
             channelStats: { total: 0, in_store: 0, in_marketplace: 0, pending_mp: 0, paused_mp: 0, rejected_mp: 0, unpublished: 0, no_description: 0, in_saga: 0, saga_pending: 0, saga_error: 0 },
             activeChannel: 'all',
+            tourDescripcionSteps: [{
+                target: '.cs-chip--nodesc',
+                title: 'Productos sin descripción',
+                body: 'Estos productos están publicados pero no tienen texto, y Google casi nunca los muestra. Toca aquí para verlos. Dentro de cada uno, bajo «Descripción del producto», el botón «Redactar un borrador por mí» te propone el texto a partir del nombre, la categoría y los atributos: revísalo, úsalo y guarda.',
+            }],
             can_add_new_product: false,
             showDialog: false,
             showImportDialog: false,

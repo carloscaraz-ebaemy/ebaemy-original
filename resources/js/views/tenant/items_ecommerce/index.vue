@@ -127,6 +127,14 @@
              Si también toca la guía general, espera su turno (FeatureTour). -->
         <!-- Cómo te pagan (2026-11): el comprador del marketplace te paga a ti;
              la tienda pone Yape/Plin/cuenta dentro del diálogo de Envíos. -->
+        <!-- Descripción del producto (2026-12): aviso y borrador con IA dentro
+             de la ficha. Solo si la tienda tiene productos sin texto. -->
+        <feature-tour
+            v-if="itemsCount !== 0 && mpStats.no_description > 0 && !fromInvite && !fromShippingInvite && !fromReturnsInvite && !fromAdsInvite && !fromVideoInvite"
+            tour-key="descripcion-producto-2026-12"
+            :delay="900"
+            :steps="tourDescripcionSteps"
+        ></feature-tour>
         <feature-tour
             v-if="itemsCount !== 0 && !fromInvite && !fromShippingInvite && !fromReturnsInvite && !fromAdsInvite && !fromVideoInvite"
             tour-key="pagos-tienda-2026-11"
@@ -725,6 +733,11 @@ export default {
                 body: 'Dentro de la ficha, baja hasta «Video del producto». Ahí pegas el enlace de tu video de TikTok, YouTube o Instagram (Compartir › Copiar enlace), tocas Vista previa y luego Enviar a aprobación.',
             }],
             showAdsNewBadge: new Date() <= NOVEDAD_PUBLICIDAD_HASTA,
+            tourDescripcionSteps: [{
+                target: '.ie-row-edit',
+                title: 'Dale texto a tus productos',
+                body: 'Tienes productos publicados sin descripción, y Google casi nunca los muestra. Toca Editar: bajo «Descripción del producto» verás un aviso y el botón «Redactar un borrador por mí», que propone el texto con el nombre, la categoría y los atributos. Revísalo, úsalo y guarda. En Productos, el chip «Sin descripción» te los lista todos.',
+            }],
             tourPagosSteps: [{
                 target: '.ie-shipping-btn',
                 title: 'Di cómo te pagan',
@@ -777,7 +790,7 @@ export default {
             ecommerce: true,
             sortField: localStorage.getItem('itemSortField') || 'id',
             sortDirection: localStorage.getItem('itemSortDirection') || 'desc',
-            mpStats: { published: 0, views: 0, clicks: 0, leads_total: 0, leads_30d: 0, top: [], has_saga: false, no_image: 0, no_image_items: [] },
+            mpStats: { published: 0, views: 0, clicks: 0, leads_total: 0, leads_30d: 0, top: [], has_saga: false, no_image: 0, no_image_items: [], no_description: 0 },
             publishingAll: false,
             // id de la fila cuyo switch de Saga está procesando (spinner en el switch)
             sagaLoading: null,

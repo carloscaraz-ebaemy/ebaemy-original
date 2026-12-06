@@ -2512,6 +2512,15 @@ class ItemController extends Controller
             // ninguna foto (ni el padre ni sus variantes). Ver scopeHasImage.
             'no_image'         => $noImage->count(),
             'no_image_items'   => $noImage->take(8)->values(),
+            // Publicados (tienda o marketplace) sin texto para el comprador:
+            // dispara la guía «Dale texto a tus productos» en Tienda virtual.
+            'no_description'   => (int) \DB::connection('tenant')->table('items')
+                ->where(function ($q) {
+                    $q->where('apply_store', 1)
+                      ->orWhere(fn ($m) => $m->where('marketplace_publishable', 1)->where('mp_status', 'active'));
+                })
+                ->whereRaw($this->sinDescripcionSql())
+                ->count(),
         ];
     }
 
