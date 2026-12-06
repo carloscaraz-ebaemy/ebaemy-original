@@ -240,6 +240,120 @@ class MarketplaceNotifier
         ]);
     }
 
+    // ── Política de envío (enforce-shipping) ───────────────────────────────
+
+    public function storeShippingMissing(\App\Models\System\Client $client, array $contact, int $listings, int $graceDays, ?int $restan): void
+    {
+        $fqdn = $contact['fqdn'] ?: ($client->hostname->fqdn ?? '');
+        $url  = 'https://' . $fqdn . '/items_ecommerce?envios=1';
+        $plazo = $restan === null
+            ? "Tienes {$graceDays} días para confirmarla."
+            : ($restan <= 1 ? 'Mañana se pausan tus productos en ebaemy.com si no la confirmas.' : "Quedan {$restan} días antes de que se pausen.");
+        $msg  = "🚚 *Tus {$listings} productos en ebaemy.com no tienen política de envío*\n\n";
+        $msg .= "El comprador no sabe cuánto cuesta ni cuándo llega, y Google no acepta el catálogo sin envío. Se confirma una sola vez (Lima, provincias, recojo) y tarda 2 minutos.\n";
+        $msg .= "{$plazo}\n\n👉 {$url}";
+
+        $this->queue([
+            'audience' => MarketplaceNotification::AUDIENCE_STORE,
+            'kind'     => 'shipping_missing',
+            'phone'    => $contact['phone'] ?? null,
+            'text'     => $msg,
+            'email'    => $contact['email'] ?? null,
+            'mail'     => ['type' => 'notice',
+                'subject'  => 'Confirma cómo envías: tus productos en ebaemy.com lo necesitan',
+                'title'    => "Tus {$listings} productos en ebaemy.com no tienen política de envío",
+                'lines'    => ['El comprador no sabe cuánto cuesta ni cuándo llega el envío, y Google no acepta el catálogo sin esa información.', 'Se confirma una sola vez (Lima, provincias y recojo) y tarda dos minutos.', $plazo],
+                'cta_text' => 'Confirmar envíos',
+                'cta_url'  => $url,
+            ],
+        ]);
+    }
+
+    public function storePaused(\App\Models\System\Client $client, array $contact, int $listings): void
+    {
+        $fqdn = $contact['fqdn'] ?: ($client->hostname->fqdn ?? '');
+        $url  = 'https://' . $fqdn . '/items_ecommerce?envios=1';
+        $msg  = "⏸️ *Tus {$listings} productos en ebaemy.com quedaron pausados*\n\n";
+        $msg .= "Pasó el plazo sin confirmar la política de envío. En cuanto la confirmes, vuelven a publicarse solos en menos de 30 minutos.\n\n👉 {$url}";
+
+        $this->queue([
+            'audience' => MarketplaceNotification::AUDIENCE_STORE,
+            'kind'     => 'shipping_paused',
+            'phone'    => $contact['phone'] ?? null,
+            'text'     => $msg,
+            'email'    => $contact['email'] ?? null,
+            'mail'     => ['type' => 'notice',
+                'subject'  => 'Tus productos en ebaemy.com quedaron pausados',
+                'title'    => "Tus {$listings} productos en ebaemy.com quedaron pausados",
+                'lines'    => ['Pasó el plazo sin confirmar la política de envío.', 'En cuanto la confirmes, vuelven a publicarse solos en menos de 30 minutos.'],
+                'cta_text' => 'Confirmar envíos',
+                'cta_url'  => $url,
+            ],
+        ]);
+    }
+
+    // ── Postventa (reclamos y devoluciones) ────────────────────────────────
+
+    public function claimToStore(\App\Models\System\MarketplaceClaim $claim, MarketplaceOrder $order, ?TenantMarketplaceOrder $sub, ?array $contact): void
+    {
+        if (!$contact) {
+            return;
+        }
+        $tipo = $claim->typeLabel();
+        $msg  = "⚠️ *Problema reportado en el pedido {$order->order_number}*\n\n";
+        $msg .= "Tipo: {$tipo}\n";
+        $msg .= "Cliente: {$order->customer_name} · 📱 " . ($claim->contact_phone ?: $order->customer_phone) . "\n";
+        if ($claim->contact_email) $msg .= "✉️ {$claim->contact_email}\n";
+        $msg .= "\n«" . mb_substr($claim->description, 0, 600) . "»\n\n";
+        $msg .= "Respóndele hoy. ebaemy también recibió copia. Tu panel: https://{$contact['fqdn']}/orders";
+
+        $this->queue([
+            'audience' => MarketplaceNotification::AUDIENCE_STORE,
+            'kind'     => 'claim',
+            'order_id' => $order->id,
+            'sub_id'   => $sub?->id,
+            'phone'    => $contact['phone'] ?? null,
+            'text'     => $msg,
+            'email'    => $contact['email'] ?? null,
+            'mail'     => ['type' => 'notice',
+                'subject'  => "Problema reportado en el pedido {$order->order_number}",
+                'title'    => "El cliente reportó un problema: {$tipo}",
+                'lines'    => ["Pedido {$order->order_number} · {$order->customer_name} · " . ($claim->contact_phone ?: $order->customer_phone) . ($claim->contact_email ? ' · ' . $claim->contact_email : ''), $claim->description, 'Respóndele hoy. ebaemy también recibió copia.'],
+                'cta_text' => 'Ver mis pedidos',
+                'cta_url'  => 'https://' . $contact['fqdn'] . '/orders',
+            ],
+        ]);
+    }
+
+    public function claimToBuyer(\App\Models\System\MarketplaceClaim $claim, MarketplaceOrder $order): void
+    {
+        $url = $order->publicUrl();
+        $msg = "✅ *Recibimos tu reporte del pedido {$order->order_number}*\n\nLa tienda y ebaemy ya están avisados. Te responderán por WhatsApp o correo. Si en 48 h no tienes respuesta, escribe a soporte@ebaemy.com.\n\nTu pedido: {$url}";
+
+        $this->queue([
+            'audience' => MarketplaceNotification::AUDIENCE_BUYER,
+            'kind'     => 'claim_ack',
+            'order_id' => $order->id,
+            'phone'    => $this->digitsPhone($claim->contact_phone ?: $order->customer_phone),
+            'text'     => $msg,
+            'email'    => $claim->contact_email ?: ($order->customer_email ?: null),
+            'mail'     => ['type' => 'notice',
+                'subject'  => "Recibimos tu reporte del pedido {$order->order_number}",
+                'title'    => 'Recibimos tu reporte',
+                'lines'    => ['La tienda y ebaemy ya están avisados. Te responderán por WhatsApp o correo.', 'Si en 48 horas no tienes respuesta, escribe a soporte@ebaemy.com.'],
+                'cta_text' => 'Ver mi pedido',
+                'cta_url'  => $url,
+            ],
+        ]);
+    }
+
+    private function digitsPhone(?string $raw): ?string
+    {
+        $d = preg_replace('/\D+/', '', (string) $raw);
+        if (strlen($d) === 9 && $d[0] === '9') $d = '51' . $d;
+        return strlen($d) >= 11 ? $d : null;
+    }
+
     // ── SuperAdmin ─────────────────────────────────────────────────────────
 
     public function adminAlert(string $kind, string $title, array $lines, ?MarketplaceOrder $order = null, ?TenantMarketplaceOrder $sub = null): void

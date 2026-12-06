@@ -169,6 +169,21 @@
                 </div>
             </div>
 
+            @php $mpClaims = \App\Models\System\MarketplaceClaim::where('marketplace_order_id', $order->id)->latest()->get(); @endphp
+            @if($mpClaims->isNotEmpty())
+            <div class="card mb-3 border-warning">
+                <div class="card-header"><strong>⚠️ Problemas reportados por el comprador</strong></div>
+                <div class="card-body small">
+                    @foreach($mpClaims as $c)
+                        <div class="mb-2">
+                            <div><span class="badge bg-warning text-dark">{{ $c->typeLabel() }}</span> <span class="text-muted">{{ $c->created_at->format('d/m/Y H:i') }}</span></div>
+                            <div>{{ $c->description }}</div>
+                            <div class="text-muted">{{ $c->contact_phone }} {{ $c->contact_email ? '· ' . $c->contact_email : '' }}</div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            @endif
             <div class="card mb-3">
                 <div class="card-header"><strong>📦 Entrega</strong></div>
                 <div class="card-body">

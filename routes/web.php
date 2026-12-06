@@ -2007,6 +2007,15 @@ if ($hostname) {
              ->middleware('throttle:30,1,marketplace.order.confirmation')
              ->where('number', 'MP-[A-Z0-9\-]+')->name('marketplace.order.confirmation');
 
+        // Postventa: el comprador reporta un problema con su pedido MP (mismo
+        // acceso que la confirmación: sesión, token o dueño).
+        Route::get('marketplace/order/{number}/problema', 'MarketplaceClaimController@create')
+             ->middleware('throttle:30,1,marketplace.order.claim')
+             ->where('number', 'MP-[A-Z0-9\-]+')->name('marketplace.order.claim');
+        Route::post('marketplace/order/{number}/problema', 'MarketplaceClaimController@store')
+             ->middleware('throttle:6,1,marketplace.order.claim.store')
+             ->where('number', 'MP-[A-Z0-9\-]+')->name('marketplace.order.claim.store');
+
         // La TIENDA confirma o anula un pedido del marketplace en un toque desde
         // el WhatsApp que recibe (token propio del subpedido, sin entrar al panel).
         Route::get('marketplace/tienda/pedido/{sub}/{token}', 'MarketplaceStoreConfirmController@show')

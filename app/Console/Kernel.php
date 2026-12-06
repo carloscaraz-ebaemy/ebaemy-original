@@ -254,6 +254,19 @@ class Kernel extends ConsoleKernel
                  ->withoutOverlapping()
                  ->appendOutputTo(storage_path('logs/marketplace_order_sla.log'));
 
+        // Publicar exige política de envío: aviso a la tienda y, tras 7 días,
+        // pausa hasta que la confirme (2026-12-06).
+        $schedule->command('marketplace:enforce-shipping')
+                 ->dailyAt('09:30')
+                 ->withoutOverlapping()
+                 ->appendOutputTo(storage_path('logs/marketplace_enforce_shipping.log'));
+
+        // Comprometido huérfano (reservas que nadie liberó): informe semanal.
+        $schedule->command('stock:reconcile-committed')
+                 ->weeklyOn(1, '06:30')
+                 ->withoutOverlapping()
+                 ->appendOutputTo(storage_path('logs/stock_reconcile.log'));
+
         // Marketplace: regenerar feed Meta cada 6 horas
         $schedule->command('marketplace:sync feed --platform=meta')
                  ->everySixHours()

@@ -496,9 +496,29 @@ class MarketplaceListingSyncService
                 : ($variantInfo['has_variants'] ? $variantInfo['stock'] : $stock)
             )),
             'status'            => $item->mp_status ?? 'active',
-            'is_active'         => true,
+            // Tienda sin política de envío con la gracia vencida: queda pausada
+            // hasta que la confirme (marketplace:enforce-shipping). El sync
+            // la reactiva solo en cuanto confirma.
+            'is_active'         => !$this->pausedForShipping($hostnameId),
             'synced_at'         => now(),
         ];
+    }
+
+    /** ¿Esta tienda está pausada por no confirmar envíos? (una consulta por tienda y pasada) */
+    private array $shippingPause = [];
+    private function pausedForShipping(int $hostnameId): bool
+    {
+        if (!array_key_exists($hostnameId, $this->shippingPause)) {
+            $paused = false;
+            try {
+                if (\App\Console\Commands\MarketplaceEnforceShipping::graceExpired($hostnameId)) {
+                    $ship = app(\App\Services\Tenant\StoreShipping::class);
+                    $paused = $ship->available() && !$ship->isConfirmed();
+                }
+            } catch (\Throwable $_) {}
+            $this->shippingPause[$hostnameId] = $paused;
+        }
+        return $this->shippingPause[$hostnameId];
     }
 
     /**

@@ -3693,8 +3693,8 @@
         grid-template-columns: auto minmax(0, 1fr) auto;
         grid-template-areas:
             "chk pedido cobro"
-            "chk cli    cobro"
-            "est est    act"
+            "chk cli    act"
+            "est est    est"
             "shp shp    shp"
             "doc doc    doc";
         cursor: pointer;
@@ -3710,14 +3710,14 @@
     .orders .ord-o-cli { white-space: normal; overflow-wrap: anywhere; }
 
     /* 2. «⋮» en la fila del estado, compacto: ya no gasta un renglón solo. */
-    body .orders td[data-label="Acciones"] { margin-top: 8px; align-self: start; }
+    body .orders td[data-label="Acciones"] { margin-top: 6px; align-self: end; }
     .orders td[data-label="Acciones"] .ord-actions-btn { width: 36px; height: 32px; padding: 0; }
 
     /* 3. Indicadores en UNA fila compacta: la lista empieza antes. */
     body .orders .ord-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
     .orders .ord-kpis .ord-kpi { padding: 8px 8px; min-height: 0; }
     .orders .ord-kpis .ord-kpi-label { font-size: 10.5px; line-height: 1.2; white-space: normal; }
-    .orders .ord-kpis .ord-kpi-val { font-size: 17px; }
+    body .orders .ord-kpis .ord-kpi-val { font-size: 15px; white-space: nowrap; }
     body .orders .ord-kpis .ord-new-group { grid-column: 1 / -1; }
 
     /* 6. Los estados («Todos», «Nuevos», «Por preparar»…): uno de ellos se
@@ -3740,9 +3740,9 @@
     .el-dropdown-menu.ord-menu .popper__arrow { display: none !important; }
     .el-dropdown-menu.ord-menu .el-dropdown-menu__item { line-height: 1.35; padding: 10px 18px; }
 
-    /* 5. El botón de WhatsApp de soporte no tapa las acciones de la tarjeta. */
-    .support-container.support-whatsapp,
-    .support-whatsapp-float, .whatsapp-float { transform: scale(.82); transform-origin: bottom left; }
+    /* 5. El botón de WhatsApp de soporte (ws-flotante) pasa a la izquierda y
+          más chico: a la derecha tapaba el «⋮» de las tarjetas. */
+    body .ws-flotante { left: 12px !important; right: auto !important; transform: scale(.8); transform-origin: bottom left; }
 }
 
 @media (max-width: 991px) {

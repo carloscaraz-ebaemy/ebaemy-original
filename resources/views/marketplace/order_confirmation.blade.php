@@ -166,6 +166,7 @@
         <aside>
             <section class="mp-ok-card mp-ok-sum">
                 <h2>Resumen</h2>
+                <p style="margin:0 0 10px;font-size:13px"><a href="{{ route('marketplace.order.claim', ['number' => $order->order_number, 't' => $order->session_token]) }}">¿Tuviste un problema con este pedido? Repórtalo aquí</a></p>
                 <div class="mp-ok-row"><span>Productos ({{ $order->items_count }})</span><span class="v">S/ {{ number_format($order->subtotal ?: $order->total, 2) }}</span></div>
                 @if(($order->discount_total ?? 0) > 0)
                     <div class="mp-ok-row" style="color:#16a34a"><span>Descuentos</span><span class="v">-S/ {{ number_format($order->discount_total, 2) }}</span></div>

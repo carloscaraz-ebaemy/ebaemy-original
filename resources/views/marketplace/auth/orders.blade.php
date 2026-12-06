@@ -74,7 +74,7 @@
                         @if($wa)
                             <a class="mp-orders-cta" style="padding:8px 12px;font-size:13px;background:#25d366;color:#fff" href="https://wa.me/{{ $wa }}?text={{ rawurlencode($waTxt) }}" target="_blank" rel="noopener">💬 Escribir a la tienda</a>
                         @endif
-                        <a class="mp-orders-cta" style="padding:8px 12px;font-size:13px;background:#fff;color:inherit;border:1px solid #e5e7eb" href="{{ route('marketplace.shipping_returns') }}#garantia-7-dias">Tuve un problema</a>
+                        <a class="mp-orders-cta" style="padding:8px 12px;font-size:13px;background:#fff;color:inherit;border:1px solid #e5e7eb" href="{{ $pk && $pk->marketplaceOrder ? route('marketplace.order.claim', ['number' => $pk->marketplaceOrder->order_number]) : route('marketplace.shipping_returns') . '#garantia-7-dias' }}">Tuve un problema</a>
                     </div>
                 </article>
             @endforeach

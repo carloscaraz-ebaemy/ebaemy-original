@@ -22,6 +22,12 @@ return [
     ],
 
     /*
+     * Días de gracia para una tienda que publica sin política de envío
+     * confirmada antes de pausar sus listings (marketplace:enforce-shipping).
+     */
+    'shipping_grace_days' => (int) env('MARKETPLACE_SHIPPING_GRACE_DAYS', 7),
+
+    /*
      * WhatsApp del dueño de la plataforma para las alertas del SLA. Si está
      * vacío se usa el número de `marketplace_whatsapp_url` del panel SEO.
      */

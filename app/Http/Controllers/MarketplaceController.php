@@ -18,6 +18,17 @@ use Illuminate\Support\Facades\Cache;
  */
 class MarketplaceController extends Controller
 {
+    /** Resultados de consultas repetidas dentro de la MISMA petición (vitrina). */
+    private array $requestMemo = [];
+
+    private function memo(string $key, \Closure $fn)
+    {
+        if (!array_key_exists($key, $this->requestMemo)) {
+            $this->requestMemo[$key] = $fn();
+        }
+        return $this->requestMemo[$key];
+    }
+
     /** Tarjetas por página de la rejilla del inicio limpio (ver index()). */
     public const HOME_GRID_PER_PAGE = 12;
 
@@ -188,7 +199,18 @@ class MarketplaceController extends Controller
         $isHomeGrid = !$q && !$category && !$officialCatId && $priceMin === null && $priceMax === null
             && !$onOfferOnly && !$verifiedOnly && !$inStockOnly && !$packsOnly && !$shopSubdomain && !$brand
             && ($sort ?: 'relevance') === 'relevance';
-        $listings   = $query->paginate($isHomeGrid ? self::HOME_GRID_PER_PAGE : 24)->withQueryString();
+        // Resultados de BÚSQUEDA en caché 5 min por (término, filtros, orden,
+        // página): cada búsqueda eran 4 REGEXP por fila + count; a dos
+        // compradores que buscan «arbol» les sirve la misma página.
+        $searchCacheKey = $q ? 'mp_search_v1_' . md5(json_encode([
+            mb_strtolower($q), $category, $officialCatId, $shopHostnameId, $priceMin, $priceMax,
+            $onOfferOnly, $verifiedOnly, $inStockOnly, $packsOnly, $brand, $sort, (int) $request->input('page', 1),
+        ])) : null;
+        $perPage = $isHomeGrid ? self::HOME_GRID_PER_PAGE : 24;
+        $listings = $searchCacheKey
+            ? Cache::remember($searchCacheKey, 300, fn () => $query->paginate($perPage))
+            : $query->paginate($perPage);
+        $listings->withQueryString();
 
         // Busqueda flexible: true si lo que se muestra NO es la busqueda
         // exacta sino «parecidos» (la vista lo avisa).
@@ -387,7 +409,10 @@ class MarketplaceController extends Controller
             // cuando la búsqueda da 0).
             $fq = MarketplaceListing::published();
             $applyFilters($fq, false, null, $looseSearch);
-            $shops = $shopSelect($fq)->get()->map($mapShop)->filter(fn($s) => $s->subdomain)->values();
+            // Misma caché de 5 min que los resultados (una consulta REGEXP más por búsqueda).
+            $shops = $searchCacheKey
+                ? Cache::remember($searchCacheKey . '_shops_' . (int) $looseSearch, 300, fn () => $shopSelect($fq)->get()->map($mapShop)->filter(fn($s) => $s->subdomain)->values())
+                : $shopSelect($fq)->get()->map($mapShop)->filter(fn($s) => $s->subdomain)->values();
         } else {
             // Home limpia → lista global cacheada (ranking lento).
             $shops = Cache::remember('mp_shops_top_v2', 1800, function () use ($shopSelect, $mapShop) {
@@ -1200,20 +1225,23 @@ class MarketplaceController extends Controller
         $listingIds = collect($iterable)->pluck('id');
         if ($listingIds->isEmpty()) return;
 
-        $variantImages = \App\Models\System\MarketplaceListingVariant::query()
+        // Memo por petición: la vitrina decora 4-5 secciones con muchos
+        // productos repetidos; cada una repetía estas tres consultas.
+        $memoKey = md5($listingIds->sort()->values()->implode(','));
+        $variantImages = $this->memo('variantImages_' . $memoKey, fn () => \App\Models\System\MarketplaceListingVariant::query()
             ->whereIn('listing_id', $listingIds)
             ->where('is_active', true)
             ->whereNotNull('image_url')
             ->orderBy('listing_id')
             ->orderBy('id')
             ->get(['id', 'listing_id', 'tenant_variant_id', 'display_name', 'image_url'])
-            ->groupBy('listing_id');
+            ->groupBy('listing_id'));
 
         // Color values: dots circulares en cards. Reglas:
         //  1. La opción debe llamarse "color" (case-insensitive).
         //  2. value.color_hex no nulo (los que solo tienen imagen se descartan).
         //  3. Al menos una variante activa con stock > 0 usa ese value.
-        $colorValuesByListing = \DB::connection('system')->table('marketplace_listing_option_values as v')
+        $colorValuesByListing = $this->memo('colorValues_' . $memoKey, fn () => \DB::connection('system')->table('marketplace_listing_option_values as v')
             ->join('marketplace_listing_options as o', 'o.id', '=', 'v.option_id')
             ->whereIn('o.listing_id', $listingIds)
             ->whereRaw('LOWER(o.name) LIKE ?', ['%color%'])
@@ -1246,10 +1274,10 @@ class MarketplaceController extends Controller
                 ) AS image_url')
             )
             ->get()
-            ->groupBy('listing_id');
+            ->groupBy('listing_id'));
 
         // Variante "principal" — define imagen + color activo por defecto.
-        $primaryByListing = \DB::connection('system')->table('marketplace_listing_variants as lv')
+        $primaryByListing = $this->memo('primaryBy_' . $memoKey, fn () => \DB::connection('system')->table('marketplace_listing_variants as lv')
             ->whereIn('lv.listing_id', $listingIds)
             ->where('lv.is_active', true)
             ->whereNotNull('lv.image_url')
@@ -1271,7 +1299,7 @@ class MarketplaceController extends Controller
             ->orderBy('lv.id')
             ->get()
             ->groupBy('listing_id')
-            ->map(fn($rows) => $rows->first());
+            ->map(fn($rows) => $rows->first()));
 
         foreach ($listings as $l) {
             // Los puntos de variante son botones de 20 px: con la foto completa
