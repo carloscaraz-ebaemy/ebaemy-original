@@ -193,42 +193,17 @@ class MarketingCampaignService
         });
     }
 
-    /**
-     * Envío WhatsApp usando el driver del SISTEMA central (no de un tenant).
-     * Reusa el WhatsAppService del tenant pero forzando el driver QR API o
-     * Meta Cloud configurado en system.configurations.qr_api_*.
-     */
+    /** Envío WhatsApp con el número de la PLATAFORMA (no el de una tienda). */
     private function sendWhatsApp(string $phone, string $body): void
     {
-        $config = SystemConfiguration::firstCached();
-        if (!$config || empty($config->qr_api_url) || empty($config->qr_api_token)) {
-            throw new \RuntimeException('WhatsApp no configurado en system.configurations (qr_api_url/token)');
+        // Sale por el proveedor elegido en /admin/whatsapp (QR, gateway Pro 8,
+        // Evolution externo o Meta Cloud) y queda en system_whatsapp_logs.
+        $wa = app(\App\Services\System\WhatsAppSystemService::class);
+        if (!$wa->isConfigured()) {
+            throw new \RuntimeException('WhatsApp de la plataforma sin configurar (/admin/whatsapp)');
         }
-
-        // Cliente HTTP directo al gateway QR API del sistema central.
-        // Evita acoplarnos al WhatsAppService del tenant — esa fachada
-        // resuelve el driver según hostname activo, lo cual aquí no aplica.
-        $url = rtrim($config->qr_api_url, '/');
-        $payload = [
-            'token'   => $config->qr_api_token,
-            'to'      => $this->normalizePhone($phone),
-            'message' => $body,
-        ];
-
-        $resp = \Illuminate\Support\Facades\Http::timeout(10)->post($url, $payload);
-
-        if (!$resp->successful()) {
-            throw new \RuntimeException('Gateway WhatsApp respondió ' . $resp->status() . ': ' . mb_substr($resp->body(), 0, 200));
+        if (!$wa->send($phone, $body, null, null, 'marketing_campaign')) {
+            throw new \RuntimeException('WhatsApp falló: ' . ($wa->lastError() ?: 'ver /admin/whatsapp'));
         }
-    }
-
-    private function normalizePhone(string $phone): string
-    {
-        $digits = preg_replace('/\D+/', '', $phone);
-        // Perú: si vienen 9 dígitos asumimos número móvil → prefijar 51
-        if (strlen($digits) === 9 && $digits[0] === '9') {
-            return '51' . $digits;
-        }
-        return $digits;
     }
 }

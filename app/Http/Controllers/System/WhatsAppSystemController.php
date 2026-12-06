@@ -7,15 +7,18 @@ use App\Models\System\Client;
 use App\Models\System\Configuration as SystemConfiguration;
 use App\Models\System\SystemWhatsAppLog;
 use App\Services\System\WhatsAppSystemService;
+use App\Services\Tenant\WhatsApp\Evolution\EvolutionClient;
 use Hyn\Tenancy\Models\Hostname;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 /**
  * SuperAdmin → módulo WhatsApp.
  *
  * Permite al admin del SaaS:
- *   - Configurar el gateway WhatsApp del SISTEMA (qr_api_url + token)
+ *   - Elegir el proveedor del WhatsApp de la PLATAFORMA (QR propio, gateway
+ *     Pro 8, Evolution externo, Meta Cloud o apagado) y vincular el número por QR
  *   - Enviar un mensaje de prueba
  *   - Notificar a un tenant individual (recordatorios, anuncios, soporte)
  *   - Consultar el historial de envíos
@@ -34,14 +37,30 @@ class WhatsAppSystemController extends Controller
     public function data(): JsonResponse
     {
         $config = SystemConfiguration::first();
+        $active = $this->service->driver($config);
+
+        $drivers = [];
+        foreach (WhatsAppSystemService::DRIVERS as $d) {
+            $drivers[] = [
+                'key'       => $d,
+                'label'     => $this->service->label($d),
+                'ready'     => $d === 'none' ? true : $this->service->ready($d, $config),
+                'available' => $d === 'qr' ? $this->service->qrAvailable() : true,
+            ];
+        }
 
         return response()->json([
             'configured' => $this->service->isConfigured(),
+            'active'     => $active,
+            'chosen'     => $config->whatsapp_driver ?? null,
+            'drivers'    => $drivers,
             'config' => [
-                'qr_api_url'      => $config->qr_api_url ?? null,
-                'qr_api_instance' => $config->qr_api_instance ?? null,
-                'has_token'       => !empty($config->qr_api_token),
-                'qr_api_msg'      => $config->qr_api_msg ?? null,
+                'qr_api_url'             => $config->qr_api_url ?? null,
+                'qr_api_instance'        => $config->qr_api_instance ?? null,
+                'has_token'              => !empty($config->qr_api_token),
+                'qr_api_msg'             => $config->qr_api_msg ?? null,
+                'whatsapp_meta_phone_id' => $config->whatsapp_meta_phone_id ?? null,
+                'has_meta_token'         => !empty($config->whatsapp_meta_token),
             ],
             'stats' => [
                 'today_sent'   => SystemWhatsAppLog::whereDate('created_at', today())->where('status', 'sent')->count(),
@@ -54,10 +73,13 @@ class WhatsAppSystemController extends Controller
     public function update(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'qr_api_url'      => 'nullable|url|max:255',
-            'qr_api_token'    => 'nullable|string|max:500',
-            'qr_api_instance' => 'nullable|string|max:100',
-            'qr_api_msg'      => 'nullable|string|max:1000',
+            'whatsapp_driver'        => 'nullable|in:auto,' . implode(',', WhatsAppSystemService::DRIVERS),
+            'qr_api_url'             => 'nullable|url|max:255',
+            'qr_api_token'           => 'nullable|string|max:500',
+            'qr_api_instance'        => 'nullable|string|max:100',
+            'qr_api_msg'             => 'nullable|string|max:1000',
+            'whatsapp_meta_token'    => 'nullable|string|max:1000',
+            'whatsapp_meta_phone_id' => 'nullable|string|max:60',
         ]);
 
         $config = SystemConfiguration::first();
@@ -65,25 +87,134 @@ class WhatsAppSystemController extends Controller
             return response()->json(['success' => false, 'message' => 'Configuración no inicializada'], 422);
         }
 
-        if (array_key_exists('qr_api_url', $validated)) {
-            $config->qr_api_url = $validated['qr_api_url'];
+        if (array_key_exists('whatsapp_driver', $validated)) {
+            $config->whatsapp_driver = ($validated['whatsapp_driver'] ?? 'auto') === 'auto' ? null : $validated['whatsapp_driver'];
         }
-        // Solo actualiza el token si vino un valor no vacío (permite conservar el actual)
-        if (!empty($validated['qr_api_token'])) {
-            $config->qr_api_token = $validated['qr_api_token'];
+        foreach (['qr_api_url', 'qr_api_instance', 'qr_api_msg', 'whatsapp_meta_phone_id'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $config->{$field} = $validated[$field];
+            }
         }
-        if (array_key_exists('qr_api_instance', $validated)) {
-            $config->qr_api_instance = $validated['qr_api_instance'];
-        }
-        if (array_key_exists('qr_api_msg', $validated)) {
-            $config->qr_api_msg = $validated['qr_api_msg'];
+        // Los secretos solo se cambian si vino un valor: vacío = conservar el actual.
+        foreach (['qr_api_token', 'whatsapp_meta_token'] as $secret) {
+            if (!empty($validated[$secret])) {
+                $config->{$secret} = $validated[$secret];
+            }
         }
         $config->save();
 
+        $driver = $this->service->driver($config);
+        $ready = $driver !== 'none' && $this->service->ready($driver, $config);
+
         return response()->json([
             'success' => true,
-            'message' => 'Configuración actualizada',
+            'message' => $driver === 'none'
+                ? 'Guardado. El WhatsApp de la plataforma queda desactivado.'
+                : ($ready
+                    ? 'Guardado. Se envía por «' . $this->service->label($driver) . '».'
+                    : 'Guardado, pero «' . $this->service->label($driver) . '» aún no está listo para enviar.'),
         ]);
+    }
+
+    // ── Número de la plataforma por QR (Evolution propio del servidor) ──
+
+    public function qrEstado(): JsonResponse
+    {
+        if (!$this->service->qrAvailable()) {
+            return response()->json(['available' => false, 'connected' => false]);
+        }
+        $c = SystemConfiguration::first();
+        $conectado = $c->whatsapp_qr_state === 'open' && $c->whatsapp_qr_instance;
+
+        if ($c->whatsapp_qr_instance) {
+            try {
+                $cli = new EvolutionClient();
+                $r = $cli->state($c->whatsapp_qr_instance);
+                $vivo = EvolutionClient::isConnected($r);
+                if ($vivo && (!$conectado || !$c->whatsapp_qr_phone)) {
+                    $o = $cli->owner($c->whatsapp_qr_instance);
+                    $c->whatsapp_qr_phone = $o['phone'] ?: $c->whatsapp_qr_phone;
+                    $c->whatsapp_qr_name = $o['name'] ?: $c->whatsapp_qr_name;
+                    $c->whatsapp_qr_connected_at = $c->whatsapp_qr_connected_at ?: now();
+                }
+                $c->whatsapp_qr_state = $vivo ? 'open' : (data_get($r, 'instance.state') ?: data_get($r, 'state') ?: 'connecting');
+                $c->save();
+                $conectado = $vivo;
+            } catch (\Throwable $e) {
+                Log::warning('[WhatsAppPlataforma] estado: ' . $e->getMessage());
+            }
+        }
+
+        return response()->json([
+            'available' => true,
+            'connected' => (bool) $conectado,
+            'state'     => $c->whatsapp_qr_state,
+            'phone'     => $c->whatsapp_qr_phone,
+            'name'      => $c->whatsapp_qr_name,
+            'since'     => $c->whatsapp_qr_connected_at ? (string) $c->whatsapp_qr_connected_at : null,
+        ]);
+    }
+
+    public function qrConectar(): JsonResponse
+    {
+        if (!$this->service->qrAvailable()) {
+            return response()->json(['success' => false, 'message' => 'El servidor no tiene Evolution API configurado (.env EVOLUTION_*).'], 422);
+        }
+        $c = SystemConfiguration::first();
+        $instancia = WhatsAppSystemService::QR_INSTANCE;
+
+        try {
+            $cli = new EvolutionClient();
+            $creada = $cli->createInstance($instancia);
+            $qr = EvolutionClient::extractQr($creada) ?: EvolutionClient::extractQr($cli->qr($instancia));
+        } catch (\Throwable $e) {
+            Log::warning('[WhatsAppPlataforma] conectar: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'No se pudo iniciar la conexión: ' . $e->getMessage()], 502);
+        }
+
+        $c->whatsapp_qr_instance = $instancia;
+        $c->whatsapp_qr_state = 'connecting';
+        $c->whatsapp_qr_phone = null;
+        $c->whatsapp_qr_name = null;
+        $c->whatsapp_qr_connected_at = null;
+        $c->save();
+
+        return response()->json(['success' => true, 'qr' => $qr]);
+    }
+
+    /** El QR caduca cada ~40 s: la pantalla lo vuelve a pedir. */
+    public function qrCodigo(): JsonResponse
+    {
+        $c = SystemConfiguration::first();
+        if (!$this->service->qrAvailable() || !$c->whatsapp_qr_instance) {
+            return response()->json(['success' => false, 'message' => 'Primero pulsa «Conectar con QR».'], 422);
+        }
+        try {
+            return response()->json(['success' => true, 'qr' => EvolutionClient::extractQr((new EvolutionClient())->qr($c->whatsapp_qr_instance))]);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => 'No se pudo obtener el QR.'], 502);
+        }
+    }
+
+    public function qrDesconectar(): JsonResponse
+    {
+        $c = SystemConfiguration::first();
+        if ($this->service->qrAvailable() && $c->whatsapp_qr_instance) {
+            try {
+                (new EvolutionClient())->deleteInstance($c->whatsapp_qr_instance);
+            } catch (\Throwable $e) {
+                Log::warning('[WhatsAppPlataforma] desconectar: ' . $e->getMessage());
+            }
+        }
+        $c->whatsapp_qr_instance = null;
+        $c->whatsapp_qr_state = 'disconnected';
+        $c->whatsapp_qr_phone = null;
+        $c->whatsapp_qr_name = null;
+        $c->whatsapp_qr_connected_at = null;
+        $c->save();
+
+        return response()->json(['success' => true, 'message' => 'WhatsApp de la plataforma desconectado.']);
     }
 
     public function test(Request $request): JsonResponse
@@ -102,7 +233,7 @@ class WhatsAppSystemController extends Controller
 
         return response()->json([
             'success' => $ok,
-            'message' => $ok ? 'Mensaje enviado' : 'Falló el envío — revisa el log',
+            'message' => $ok ? 'Mensaje enviado' : 'Falló el envío: ' . ($this->service->lastError() ?: 'revisa el historial'),
         ]);
     }
 

@@ -459,21 +459,11 @@ class Client extends Model
                     $msg = str_replace($key, $value, $msg);
                 }
 
-                $client = new HttpClient();
-                    $response = $client->post(
-                        $confg->qr_api_url . '/api/message/send-text',
-                        [
-                            'headers' => [
-                                'Authorization' => 'Bearer '. $confg->qr_api_token,
-                                'Accept'        => 'application/json',  
-                            ],
-                            'json' => [
-                                "number" => "51".$this->phone_ws,
-                                "message" => $msg 
-                            ],
-                            'verify' => false, 
-                        ]
-                    );
+                // Sale por el proveedor elegido en /admin/whatsapp.
+                $wa = app(\App\Services\System\WhatsAppSystemService::class);
+                if (!$wa->send('51' . $this->phone_ws, (string) $msg, $this->hostname_id, $this->name, 'payment_order')) {
+                    Log::warning('Orden de pago: WhatsApp no salió: ' . $wa->lastError());
+                }
             }
 
             if (is_null($validate['email'])) {

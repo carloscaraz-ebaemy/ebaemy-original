@@ -39,6 +39,14 @@ class Configuration extends Model
         'qr_api_token',
         'qr_api_instance',
         'qr_api_msg',
+        'whatsapp_driver',
+        'whatsapp_qr_instance',
+        'whatsapp_qr_state',
+        'whatsapp_qr_phone',
+        'whatsapp_qr_name',
+        'whatsapp_qr_connected_at',
+        'whatsapp_meta_token',
+        'whatsapp_meta_phone_id',
         'active_cron',
         'hour_generate_payment_order',
         'day_before_due',
@@ -72,7 +80,7 @@ class Configuration extends Model
     ];
 
     // La llave nunca viaja en un toArray()/JSON de la configuración.
-    protected $hidden = ['shalom_api_key', 'shalom_webhook_secret'];
+    protected $hidden = ['shalom_api_key', 'shalom_webhook_secret', 'whatsapp_meta_token'];
 
 
     protected $casts = [
@@ -234,7 +242,7 @@ class Configuration extends Model
         ];
         // dd($this->qr_api_url, $this->qr_api_token, $this->mail_host, $this->mail_port, $this->mail_username, $this->mail_password, $this->mail_encryption);
 
-        if (empty($this->qr_api_url) || empty($this->qr_api_token)) {
+        if (!app(\App\Services\System\WhatsAppSystemService::class)->isConfigured()) {
             $errors['ws'] = 'Falta configurar los parámetros para el envío de notificaciones por WhatsApp';
             return $errors;
         } else if (

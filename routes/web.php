@@ -2213,6 +2213,11 @@ if ($hostname) {
                 Route::get('tenants',         'System\WhatsAppSystemController@tenants')->name('tenants');
                 Route::post('notify-tenant',  'System\WhatsAppSystemController@notifyTenant')->name('notify_tenant');
                 Route::get('logs',            'System\WhatsAppSystemController@logs')->name('logs');
+                // Número de la plataforma vinculado por QR (Evolution propio)
+                Route::get('qr',              'System\WhatsAppSystemController@qrEstado')->name('qr.estado');
+                Route::post('qr/conectar',    'System\WhatsAppSystemController@qrConectar')->name('qr.conectar');
+                Route::get('qr/codigo',       'System\WhatsAppSystemController@qrCodigo')->name('qr.codigo');
+                Route::post('qr/desconectar', 'System\WhatsAppSystemController@qrDesconectar')->name('qr.desconectar');
             });
 
             // ── Shalom: llave única de ebaemy + catálogo de oficinas ───────
