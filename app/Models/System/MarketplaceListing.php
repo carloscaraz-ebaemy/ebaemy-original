@@ -714,12 +714,13 @@ class MarketplaceListing extends Model
      */
     public function promoVideo(): ?PromoVideo
     {
-        if (!$this->client_id || !$this->remote_item_id) {
+        // Por hostname: vale para tiendas propias y externas (PRO 9, sin client_id).
+        if (!$this->hostname_id || !$this->remote_item_id) {
             return null;
         }
 
         return PromoVideo::publico()
-            ->where('client_id', $this->client_id)
+            ->where('hostname_id', $this->hostname_id)
             ->where('remote_item_id', $this->remote_item_id)
             ->first();
     }
@@ -727,7 +728,7 @@ class MarketplaceListing extends Model
     /** Para la insignia «▶ Video» de la card (consulta cacheada, no una por card). */
     public function hasPromoVideo(): bool
     {
-        return PromoVideo::tienePublico($this->client_id ? (int) $this->client_id : null, $this->remote_item_id ? (int) $this->remote_item_id : null);
+        return PromoVideo::tienePublico($this->hostname_id ? (int) $this->hostname_id : null, $this->remote_item_id ? (int) $this->remote_item_id : null);
     }
 
     /**

@@ -55,7 +55,7 @@ details.pv-edit[open] summary{margin-bottom:8px}
 <div class="pv">
     <div class="pv-head">
         <h1>🎬 Videos promocionales</h1>
-        <p>Extra de pago por tienda: un video de 5, 15 o 30 segundos por producto, que sale en la ficha, en las páginas de ebaemy que destaques y sirve para anuncios en Google, Meta y TikTok. <b>Ningún video se publica sin tu aprobación</b>, y si la tienda deja de pagar sus videos se ocultan solos (no se borran).</p>
+        <p>Extra de pago por tienda: un video de 5, 15 o 30 segundos por producto, que sale en la ficha, en las páginas de ebaemy que destaques y sirve para anuncios en Google, Meta y TikTok. <b>Ningún video se publica sin tu aprobación</b>. Las tiendas de PRO 9 (devaemy.com) no necesitan el extra: su video llega con el producto y entra a esta misma bandeja, y si la tienda deja de pagar sus videos se ocultan solos (no se borran).</p>
     </div>
 
     @if(session('pv_ok'))<div class="pv-alert ok">{{ session('pv_ok') }}</div>@endif
@@ -175,7 +175,7 @@ details.pv-edit[open] summary{margin-bottom:8px}
                             <div class="pv-video-body">
                                 <div>
                                     <b>{{ $v->item_title ?: 'Producto #'.$v->remote_item_id }}</b>
-                                    <div class="pv-sub">{{ $v->client->name ?? '—' }}
+                                    <div class="pv-sub">{{ $v->storeName() }}@if($v->isExternal()) <span title="Tienda de PRO 9 (devaemy.com): no paga el extra, pero cada video pasa por esta bandeja">· PRO 9</span>@endif
                                         @if($v->isLink()) · enlace de {{ $v->providerLabel() ?? $v->provider }}@endif
                                         @if($v->duration_seconds) · {{ $v->duration_seconds }} s @endif
                                         · {{ ['square' => 'cuadrado', 'horizontal' => 'horizontal'][$v->aspect] ?? 'vertical' }}

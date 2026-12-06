@@ -59,9 +59,11 @@ X-Signature:  hex(HMAC-SHA256(secreto, "{timestamp}\n{cuerpo crudo}"))
 | GET | `categories` | Árbol de categorías (PRO 9 lo copia por `full_slug`) |
 | PUT | `listings/{remote_item_id}` | Crear/actualizar producto: `{seller, listing, options, variants}` |
 | DELETE | `listings/{remote_item_id}` | Pausar producto (no se borra) |
+| GET | `listings/{remote_item_id}/video` | Estado del video del producto: `{video: {status, status_label, rejection_reason, provider, source_url} | null}` |
 | POST | `orders/{order_number}/status` | `{status: shipped|delivered|cancelled}`; nunca retrocede |
 
 - Del `listing` solo se aceptan los campos de `ExternalListingUpsertService::LISTING_FIELDS`.
+- **Video del producto** (2026-12-05): `listing.video_url` (enlace de YouTube incl. Shorts, TikTok o Instagram Reel) no es columna del listing; se valida con `VideoLink`, se guarda en `promo_videos` con `client_id = NULL` + `hostname_id` y queda `pending_review` hasta que el SuperAdmin lo aprueba en `/promo-videos`. Vacío = quitar el video. La respuesta del PUT/batch trae `video` con el estado (`pending_review|approved|rejected|hidden|invalid`); `invalid` conserva el video anterior. Las tiendas externas no necesitan el extra `promo_videos`: `PromoVideo::publico()` las admite si están `approved`.
 - ebaemy calcula por su cuenta el slug, el texto de búsqueda y la categoría (a partir de `category_full_slug`, solo si es una hoja abierta a vendedores).
 - Las imágenes se aceptan únicamente si están en el dominio de la tienda.
 - Hereda el `throttle:60,1` del grupo `api`.

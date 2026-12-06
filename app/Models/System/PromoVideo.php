@@ -58,6 +58,23 @@ class PromoVideo extends Model
         return $this->belongsTo(Client::class);
     }
 
+    /** Tienda externa (PRO 9) dueña del video; null en las tiendas propias. */
+    public function externalSeller()
+    {
+        return $this->hasOne(MarketplaceExternalSeller::class, 'hostname_id', 'hostname_id');
+    }
+
+    /** Nombre de la tienda para la bandeja, sea propia (Client) o externa (PRO 9). */
+    public function storeName(): string
+    {
+        return $this->client?->name ?: ($this->externalSeller?->name ?: '—');
+    }
+
+    public function isExternal(): bool
+    {
+        return $this->client_id === null;
+    }
+
     public function isLink(): bool
     {
         return $this->kind === 'link';
@@ -123,13 +140,23 @@ class PromoVideo extends Model
     {
         return $query->where('status', 'approved')
             ->whereNotNull('playback_url')
-            ->whereIn('client_id', ClientAddon::query()->vigente()
-                ->where('addon_key', Addon::PROMO_VIDEOS)
-                ->select('client_id'));
+            ->where(function ($q) {
+                // Tienda propia: solo con el extra de videos vigente.
+                $q->whereIn('client_id', ClientAddon::query()->vigente()
+                        ->where('addon_key', Addon::PROMO_VIDEOS)
+                        ->select('client_id'))
+                  // Tienda externa (PRO 9): sin extra; basta que esté aprobada
+                  // (2026-12-05). La aprobación de cada video sigue siendo manual.
+                  ->orWhere(function ($q2) {
+                      $q2->whereNull('client_id')
+                         ->whereIn('hostname_id', MarketplaceExternalSeller::query()
+                             ->where('status', 'approved')->select('hostname_id'));
+                  });
+            });
     }
 
     /** Caché de las claves «client-item» con video público (insignia de las cards). */
-    public const KEYS_CACHE_KEY = 'mp_promo_video_keys_v1';
+    public const KEYS_CACHE_KEY = 'mp_promo_video_keys_v2';
     private static ?array $clavesPublicasMemo = null;
 
     /**
@@ -138,20 +165,30 @@ class PromoVideo extends Model
      * una por tarjeta. HomeShowcase::forgetVideos() la invalida al aprobar,
      * quitar o cambiar un video.
      */
-    public static function tienePublico(?int $clientId, ?int $remoteItemId): bool
+    public static function tienePublico(?int $hostnameId, ?int $remoteItemId): bool
     {
-        if (!$clientId || !$remoteItemId) {
+        if (!$hostnameId || !$remoteItemId) {
             return false;
         }
         if (self::$clavesPublicasMemo === null) {
             self::$clavesPublicasMemo = \Illuminate\Support\Facades\Cache::remember(self::KEYS_CACHE_KEY, 600, function () {
-                return self::publico()->get(['client_id', 'remote_item_id'])
-                    ->mapWithKeys(fn ($v) => [$v->client_id . '-' . $v->remote_item_id => true])
+                return self::publico()->get(['hostname_id', 'remote_item_id'])
+                    ->mapWithKeys(fn ($v) => [self::clave($v->hostname_id, $v->remote_item_id) => true])
                     ->all();
             });
         }
 
-        return isset(self::$clavesPublicasMemo[$clientId . '-' . $remoteItemId]);
+        return isset(self::$clavesPublicasMemo[self::clave($hostnameId, $remoteItemId)]);
+    }
+
+    /**
+     * Clave (tienda, producto) común a tiendas propias y externas: el hostname,
+     * que es como agrupa todo el marketplace. Antes era client_id, que las
+     * tiendas de PRO 9 no tienen (2026-12-05).
+     */
+    public static function clave($hostnameId, $remoteItemId): string
+    {
+        return (int) $hostnameId . '-' . (int) $remoteItemId;
     }
 
     public static function olvidarClavesPublicas(): void

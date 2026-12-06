@@ -149,20 +149,21 @@ class HomeShowcase
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->limit(self::VIDEO_ROW_SIZE * 3)
-            ->get(['id', 'client_id', 'remote_item_id']);
+            ->get(['id', 'hostname_id', 'remote_item_id']);
         if ($videos->isEmpty()) {
             return [];
         }
 
+        // Por hostname: vale para tiendas propias y externas (PRO 9).
         $listings = MarketplaceListing::published()
-            ->whereIn('client_id', $videos->pluck('client_id')->unique()->all())
+            ->whereIn('hostname_id', $videos->pluck('hostname_id')->unique()->all())
             ->whereIn('remote_item_id', $videos->pluck('remote_item_id')->unique()->all())
-            ->get(['id', 'client_id', 'remote_item_id'])
-            ->keyBy(fn ($l) => $l->client_id . '-' . $l->remote_item_id);
+            ->get(['id', 'hostname_id', 'remote_item_id'])
+            ->keyBy(fn ($l) => PromoVideo::clave($l->hostname_id, $l->remote_item_id));
 
         $out = [];
         foreach ($videos as $v) {
-            $l = $listings->get($v->client_id . '-' . $v->remote_item_id);
+            $l = $listings->get(PromoVideo::clave($v->hostname_id, $v->remote_item_id));
             if ($l) {
                 $out[] = ['video' => (int) $v->id, 'listing' => (int) $l->id];
             }

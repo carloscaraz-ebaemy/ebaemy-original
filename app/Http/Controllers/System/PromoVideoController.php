@@ -44,7 +44,7 @@ class PromoVideoController extends Controller
         $tab = in_array($request->input('tab'), ['tiendas', 'bandeja', 'publicados'], true)
             ? $request->input('tab') : 'bandeja';
 
-        $videos = PromoVideo::with('client')
+        $videos = PromoVideo::with(['client', 'externalSeller'])
             ->when($tab === 'bandeja', fn ($q) => $q->where('status', 'pending_review')->oldest())
             ->when($tab === 'publicados', fn ($q) => $q->whereIn('status', ['approved', 'hidden'])->latest('published_at'))
             ->when($tab === 'tiendas', fn ($q) => $q->whereRaw('1 = 0'))

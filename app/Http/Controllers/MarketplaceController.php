@@ -2791,7 +2791,7 @@ class MarketplaceController extends Controller
         // producto: Google exige thumbnail_loc.
         $videos = \App\Models\System\PromoVideo::publico()
             ->get()
-            ->keyBy(fn ($v) => $v->client_id . '-' . $v->remote_item_id);
+            ->keyBy(fn ($v) => \App\Models\System\PromoVideo::clave($v->hostname_id, $v->remote_item_id));
 
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
@@ -2901,7 +2901,7 @@ class MarketplaceController extends Controller
                 $xml .= '    <image:title>' . htmlspecialchars($l->title, ENT_XML1) . "</image:title>\n";
                 $xml .= "  </image:image>\n";
             }
-            $video = $videos->get($l->client_id . '-' . $l->remote_item_id);
+            $video = $videos->get(\App\Models\System\PromoVideo::clave($l->hostname_id, $l->remote_item_id));
             $videoPlayer = $video ? $video->embedSrc() : null;
             $videoThumb  = $video ? $video->posterUrl($l->image_url) : null;
             if ($video && ($video->mp4_url || $videoPlayer) && $videoThumb) {

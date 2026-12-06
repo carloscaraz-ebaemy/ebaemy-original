@@ -8,6 +8,10 @@ use App\Models\System\MarketplaceListing;
 use App\Models\System\MarketplaceListingOption;
 use App\Models\System\MarketplaceListingOptionValue;
 use App\Models\System\MarketplaceListingVariant;
+use App\Models\System\PromoVideo;
+use App\Services\Marketplace\HomeShowcase;
+use App\Services\Marketplace\VideoLinkException;
+use App\Services\Marketplace\VideoLinkResolver;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,6 +30,12 @@ use Illuminate\Validation\ValidationException;
  */
 class ExternalListingUpsertService
 {
+    /**
+     * Estado del video del último producto guardado con upsert() (lo devuelve
+     * la API al vendedor): null si no hay video; si no, ver videoState().
+     */
+    public ?array $lastVideo = null;
+
     private const LISTING_FIELDS = [
         'title', 'internal_id', 'description', 'image_url', 'thumb_image_url',
         'secondary_image_url', 'gallery_image_urls', 'category_name', 'brand_name',
@@ -108,7 +118,122 @@ class ExternalListingUpsertService
 
         $this->olvidarCachesDelStorefront($listing, $categoriaAnterior);
 
+        // Video del producto (2026-12-05): el enlace viaja en `listing.video_url`
+        // pero NO es columna del listing; se guarda en promo_videos y queda
+        // «por aprobar». Un enlace inválido no tumba el producto.
+        $this->lastVideo = array_key_exists('video_url', $in)
+            ? $this->syncVideo($seller, $remoteItemId, (string) $listing->title, $in['video_url'])
+            : $this->videoState($this->videoOf($seller, $remoteItemId));
+
         return $listing;
+    }
+
+    /**
+     * Video del producto de una tienda externa, a partir del enlace que mandó
+     * (YouTube/TikTok/Instagram). Mismo circuito que ItemPromoVideoController
+     * en las tiendas propias, sin cupo ni extra: la tienda externa no paga el
+     * addon y la aprobación manual del SuperAdmin es la barrera.
+     *
+     *  - vacío → se quita el video que hubiera;
+     *  - enlace inválido → se conserva el anterior y se responde `invalid`;
+     *  - mismo video → no se vuelve a mandar a revisión;
+     *  - otro video → pending_review.
+     *
+     * @return array|null  videoState() del video resultante (null si no hay)
+     */
+    public function syncVideo(MarketplaceExternalSeller $seller, int $remoteItemId, string $title, $videoUrl): ?array
+    {
+        $resolver = app(VideoLinkResolver::class);
+        $existing = $this->videoOf($seller, $remoteItemId);
+        $raw = is_string($videoUrl) ? trim($videoUrl) : '';
+
+        if ($raw === '') {
+            if ($existing && $existing->isLink()) {
+                $resolver->deleteThumbnail($existing->thumbnail_url);
+                $existing->delete();
+                $this->olvidarVideos();
+            }
+            return null;
+        }
+
+        try {
+            $link = $resolver->resolve(Str::limit($raw, 2000, ''));
+        } catch (VideoLinkException $e) {
+            return ['status' => 'invalid', 'message' => $e->getMessage(), 'rejection_reason' => null]
+                + ($existing ? ['previous' => $this->videoState($existing)] : []);
+        }
+
+        if ($existing && $existing->isLink() && $existing->provider === $link->provider
+            && $existing->provider_video_id === $link->id) {
+            return $this->videoState($existing);
+        }
+
+        $meta  = $resolver->metadata($link);
+        $thumb = $link->provider === 'youtube' ? $meta['thumbnail'] : $resolver->storeThumbnail($link, $meta['thumbnail']);
+        $old   = $existing?->thumbnail_url;
+
+        $video = $existing ?: new PromoVideo([
+            'client_id'      => null,
+            'hostname_id'    => $seller->hostname_id,
+            'remote_item_id' => $remoteItemId,
+        ]);
+        $video->fill([
+            'item_title'        => mb_substr($title !== '' ? $title : 'Producto', 0, 250),
+            'kind'              => 'link',
+            'provider'          => $link->provider,
+            'provider_video_id' => $link->id,
+            'source_url'        => $link->url,
+            'source_title'      => $meta['title'],
+            'playback_url'      => $link->embed(),
+            'mp4_url'           => null,
+            'thumbnail_url'     => $thumb,
+            'aspect'            => $link->orientation,
+            'duration_seconds'  => null,
+            'width'             => null,
+            'height'            => null,
+            'status'            => 'pending_review',
+            'rejection_reason'  => null,
+            'reviewed_by'       => null,
+            'reviewed_at'       => null,
+            'published_at'      => null,
+            'is_featured'       => false,
+            'featured_until'    => null,
+        ]);
+        $video->save();
+
+        if ($old && $old !== $thumb) {
+            $resolver->deleteThumbnail($old);
+        }
+        $this->olvidarVideos();
+
+        return $this->videoState($video);
+    }
+
+    /** Lo que se le cuenta al vendedor de su video (sin ids internos). */
+    public function videoState(?PromoVideo $video): ?array
+    {
+        if (!$video) {
+            return null;
+        }
+        return [
+            'status'           => $video->status,
+            'status_label'     => PromoVideo::ESTADOS[$video->status] ?? $video->status,
+            'rejection_reason' => $video->status === 'rejected' ? $video->rejection_reason : null,
+            'provider'         => $video->provider,
+            'source_url'       => $video->source_url,
+            'reviewed_at'      => optional($video->reviewed_at)->toIso8601String(),
+        ];
+    }
+
+    public function videoOf(MarketplaceExternalSeller $seller, int $remoteItemId): ?PromoVideo
+    {
+        return PromoVideo::where('hostname_id', $seller->hostname_id)->where('remote_item_id', $remoteItemId)->first();
+    }
+
+    private function olvidarVideos(): void
+    {
+        HomeShowcase::forgetVideos();
+        PromoVideo::olvidarClavesPublicas();
     }
 
     /**
@@ -302,6 +427,7 @@ class ExternalListingUpsertService
             'is_on_offer'    => 'boolean',
             'status'         => 'nullable|in:active,paused',
             'gallery_image_urls' => 'nullable|array|max:10',
+            'video_url'          => 'nullable|string|max:2000',
         ]);
 
         if ($validator->fails()) {

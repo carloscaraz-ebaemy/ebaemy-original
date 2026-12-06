@@ -108,7 +108,18 @@ class ExternalSellerController extends Controller
             'listing_id'   => $listing->id,
             'url'          => url('marketplace/item/' . $listing->slug),
             'has_category' => (bool) $listing->marketplace_category_id,
+            // Estado del video del producto (null si no tiene): pending_review,
+            // approved, rejected, hidden o invalid (enlace no aceptado).
+            'video'        => $service->lastVideo,
         ];
+    }
+
+    /** Estado del video de un producto (la tienda lo consulta al abrir la ficha). */
+    public function video(Request $request, int $remoteItemId, ExternalListingUpsertService $service)
+    {
+        $seller = $this->seller($request);
+
+        return ['ok' => true, 'video' => $service->videoState($service->videoOf($seller, $remoteItemId))];
     }
 
     /**
@@ -145,7 +156,7 @@ class ExternalSellerController extends Controller
                     ];
                 } else {
                     $listing = $service->upsert($seller, $remoteItemId, (array) ($entry['payload'] ?? []));
-                    $results[] = ['remote_item_id' => $remoteItemId, 'ok' => true, 'listing_id' => $listing->id];
+                    $results[] = ['remote_item_id' => $remoteItemId, 'ok' => true, 'listing_id' => $listing->id, 'video' => $service->lastVideo];
                 }
             } catch (ValidationException $e) {
                 $results[] = ['remote_item_id' => $remoteItemId, 'ok' => false, 'message' => 'Producto inválido', 'errors' => $e->errors()];

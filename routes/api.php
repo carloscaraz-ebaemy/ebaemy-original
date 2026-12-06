@@ -175,6 +175,7 @@ if ($hostname) {
                 Route::post('listings/batch', 'System\Api\ExternalSellerController@batch');
                 Route::put('listings/{remoteItemId}', 'System\Api\ExternalSellerController@upsert')->where('remoteItemId', '[0-9]+');
                 Route::delete('listings/{remoteItemId}', 'System\Api\ExternalSellerController@destroy')->where('remoteItemId', '[0-9]+');
+                Route::get('listings/{remoteItemId}/video', 'System\Api\ExternalSellerController@video')->where('remoteItemId', '[0-9]+');
                 Route::post('orders/{orderNumber}/status', 'System\Api\ExternalSellerController@orderStatus');
             });
 
