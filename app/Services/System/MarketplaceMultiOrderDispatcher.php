@@ -312,41 +312,31 @@ class MarketplaceMultiOrderDispatcher
                 }
             }
 
+            // El contacto de la tienda se resuelve AQUI, aun en contexto tenant
+            // (lee configuration_ecommerce de su BD). El aviso en si ya no se
+            // manda en linea ni con el WhatsApp de la tienda: lo encola
+            // MarketplaceNotifier y sale del canal de la plataforma (2026-12-06).
+            // Antes salian dos WhatsApp a la tienda por pedido y un correo
+            // sincrono que, con el SMTP caido, nunca llego.
+            $storeContact = app(\App\Services\Marketplace\StoreContactResolver::class)->resolve($client);
+
+            // Volver a sistema central
+            $tenancy->tenant(null);
+
             try {
-                $titleSummary = $items->count() === 1
-                    ? $items->first()->title
-                    : $items->count() . ' productos';
-                dispatch(\App\Jobs\SendWhatsAppMessage::adminMarketplaceOrder(
-                    $order->customer_name,
-                    (string) $orderId,
-                    (float) $orderSubtotal,
-                    $titleSummary,
-                    (int) $items->sum('quantity'),
-                    $order->customer_phone
-                ));
+                app(\App\Services\Marketplace\MarketplaceNotifier::class)->newOrderToStore(
+                    $order, $sub, $items, $totalCliente, $descTienda + $descEbaemy, $storeContact
+                );
             } catch (\Throwable $e) {
-                Log::warning('marketplace multi WhatsApp dispatch failed', [
+                Log::warning('marketplace notify store failed', [
                     'order' => $order->order_number,
                     'error' => $e->getMessage(),
                 ]);
             }
 
-            // CRITICO: las notificaciones (notifyTenant + notifyTenantWhatsApp)
-            // usan resolveTenantAdminContact() que lee de tenant.users. Si
-            // cambiamos a null ANTES, la consulta cross-DB falla y el email
-            // se manda al alias generico admin@ebaemy.com (NO al seller real).
-            //
-            // Disparamos las notificaciones AUN dentro del contexto tenant,
-            // y solo despues volvemos a sistema. La sub_update y dispatched_at
-            // pueden esperar porque usan UsesSystemConnection (tabla system).
-
-            $this->notifyTenant($client, $order, $sub, $items, $totalCliente);
-            $this->notifyTenantWhatsApp($client, $order, $items, $totalCliente, $descTienda + $descEbaemy);
-
-            // Volver a sistema central
-            $tenancy->tenant(null);
-
             $sub->update([
+                'tenant_status'            => 1,
+                'tenant_status_at'         => now(),
                 'tenant_order_id'          => $orderId,
                 'tenant_order_external_id' => $externalId,
                 'client_id'                => $client->id,
@@ -575,198 +565,7 @@ class MarketplaceMultiOrderDispatcher
         }
     }
 
-    private function notifyTenantWhatsApp(
-        Client $client,
-        MarketplaceOrder $order,
-        Collection $items,
-        float $subtotal,
-        float $descuento = 0.0
-    ): void {
-        // 1) Intentar con clients.phone_ws (flujo seller_applications nuevo).
-        $phone = preg_replace('/\D+/', '', (string) ($client->phone_ws ?? ''));
-
-        // 2) Fallback: si el client no tiene phone_ws (caso típico de tenants
-        //    creados manualmente antes de 2026-04), pegamos a tenant.users
-        //    type='admin' y tomamos su telephone/phone. Asi el WhatsApp
-        //    llega al seller real sin tener que rellenar clients.phone_ws.
-        if (empty($phone) || mb_strlen($phone) < 9) {
-            $admin = $this->resolveTenantAdminContact();
-            if (!empty($admin['phone'])) {
-                $phone = preg_replace('/\D+/', '', (string) $admin['phone']);
-            }
-        }
-
-        if (empty($phone) || mb_strlen($phone) < 9) {
-            Log::info('marketplace WA: tenant sin telefono (phone_ws ni admin user), skip', [
-                'order' => $order->order_number,
-                'client_id' => $client->id,
-            ]);
-            return;
-        }
-
-        try {
-            $tenantFqdn = $client->hostname->fqdn ?? '';
-            $itemsCount = $items->count();
-            $titleSummary = $itemsCount === 1
-                ? mb_substr((string) $items->first()->title, 0, 60)
-                : $itemsCount . ' productos';
-
-            $msg  = "🛍️ *Nuevo pedido marketplace* {$order->order_number}\n\n";
-            $msg .= "🏪 Tienda: {$tenantFqdn}\n";
-            $msg .= "🛒 {$titleSummary}\n";
-            if ($descuento > 0) {
-                $msg .= "🏷️ Descuento aplicado: -S/ " . number_format($descuento, 2) . "\n";
-            }
-            $msg .= "💰 El cliente paga: *S/ " . number_format($subtotal, 2) . "*\n";
-            $msg .= "💳 El pago lo coordinas tú con el cliente (no pasa por ebaemy).\n\n";
-            $msg .= "👤 Cliente: *{$order->customer_name}*\n";
-            $msg .= "📱 " . $order->customer_phone . "\n";
-            if ($order->customer_email) $msg .= "✉️ {$order->customer_email}\n";
-            if ($order->delivery_address) {
-                $addr = $order->delivery_address;
-                if ($order->delivery_district) $addr .= ' — ' . $order->delivery_district;
-                $msg .= "📍 " . mb_substr($addr, 0, 120) . "\n";
-            }
-            $msg .= "\nRevisa tu panel: https://{$tenantFqdn}/orders";
-
-            dispatch(\App\Jobs\SendWhatsAppMessage::text($phone, $msg));
-
-            Log::info('marketplace WA tenant notif dispatched', [
-                'order' => $order->order_number,
-                'to'    => $phone,
-            ]);
-        } catch (\Throwable $e) {
-            Log::warning('marketplace WA tenant notification failed', [
-                'order' => $order->order_number,
-                'error' => $e->getMessage(),
-            ]);
-        }
-    }
-
-    private function notifyTenant(
-        Client $client,
-        MarketplaceOrder $order,
-        TenantMarketplaceOrder $sub,
-        Collection $items,
-        float $subtotal
-    ): void {
-        // Resolucion de destinatario con logging por paso para que sea
-        // facil de auditar via storage/logs/laravel.log si algo no llega.
-        $sources = [];
-
-        $toEmail = $client->contact_email ?: null;
-        if ($toEmail) $sources[] = "contact_email=$toEmail";
-
-        if (empty($toEmail)) {
-            $toEmail = $client->email ?: null;
-            if ($toEmail) $sources[] = "email=$toEmail";
-        }
-
-        $isGenericAdminEmail = !empty($toEmail) && (
-            stripos($toEmail, 'admin@ebaemy.com') !== false ||
-            $toEmail === 'admin@' . ($client->hostname->fqdn ?? '')
-        );
-
-        // Fallback: buscar admin real del tenant.users si client.email es
-        // generico o vacio. Requiere estar en contexto tenant — el caller
-        // dispatchTenantSubOrder garantiza eso desde commit posterior.
-        if (empty($toEmail) || $isGenericAdminEmail) {
-            $admin = $this->resolveTenantAdminContact();
-            if (!empty($admin['email'])) {
-                $sources[] = "tenant_admin_user=" . $admin['email'];
-                // Solo reemplazar si NO es tambien admin@ebaemy.com
-                $adminIsGeneric = stripos($admin['email'], 'admin@ebaemy.com') !== false;
-                if (!$adminIsGeneric) {
-                    $toEmail = $admin['email'];
-                }
-            } else {
-                $sources[] = "tenant_admin_user=null";
-            }
-        }
-
-        Log::info('marketplace notifyTenant resolved recipient', [
-            'order'        => $order->order_number,
-            'client_id'    => $client->id,
-            'tenant_fqdn'  => $client->hostname->fqdn ?? null,
-            'final_email'  => $toEmail,
-            'is_generic'   => $isGenericAdminEmail,
-            'sources_tried' => $sources,
-        ]);
-
-        if (empty($toEmail)) {
-            Log::warning('marketplace multi-order tenant: sin email destinatario', [
-                'order' => $order->order_number,
-                'tenant_fqdn' => $client->hostname->fqdn ?? '?',
-                'client_id' => $client->id,
-            ]);
-            return;
-        }
-
-        try {
-            $tenantFqdn = $client->hostname->fqdn ?? '';
-
-            // Aseguramos config SMTP del sistema (lee mail_* de configurations
-            // y los setea en config('mail.*')). Si .env ya tiene MAIL_HOST
-            // valido este no-op queda silente — no hace daño.
-            try { \App\Models\System\Configuration::setConfigSmtpMail(); } catch (\Throwable $_) {}
-
-            // Patron Mailable estandar — antes usabamos Mail::send([], [], closure)
-            // que en algunas configs de driver no enviaba el body. Misma forma que
-            // MarketplaceOrderConfirmationMail (al comprador) que si funciona.
-            Mail::to($toEmail)->send(
-                new \App\Mail\MarketplaceTenantOrderMail($order, $sub, $items, $subtotal, $tenantFqdn)
-            );
-
-            Log::info('marketplace multi-order tenant notif enviada', [
-                'order' => $order->order_number,
-                'to'    => $toEmail,
-                'tenant' => $tenantFqdn,
-            ]);
-        } catch (\Throwable $e) {
-            Log::warning('marketplace multi-order tenant notification failed', [
-                'order' => $order->order_number,
-                'to'    => $toEmail ?? null,
-                'error' => $e->getMessage(),
-            ]);
-        }
-    }
-
-    /**
-     * Lee el contacto del admin del tenant actual (debe haberse cambiado
-     * el contexto via Tenancy\Environment->tenant() antes de llamar).
-     *
-     * Sirve de fallback cuando clients.phone_ws o clients.contact_email
-     * estan vacios/genericos — caso de tenants creados manualmente antes
-     * del flujo seller_applications.
-     *
-     * Devuelve ['email' => ?, 'phone' => ?] (cualquiera puede ser null).
-     */
-    private function resolveTenantAdminContact(): array
-    {
-        try {
-            // Datos REALES de contacto del seller — el tenant los configura
-            // en /ecommerce/configuration → 'Informacion de Contacto'. La
-            // tabla es `configuration_ecommerce` (NO `configurations` —
-            // esa es la del system con smtp/sunat/etc.). Campos:
-            //   - information_contact_email  (email del seller)
-            //   - phone_whatsapp             (WhatsApp del seller)
-            //   - information_contact_phone  (fallback telefono fijo)
-            $cfg = DB::connection('tenant')->table('configuration_ecommerce')
-                ->where('id', 1)
-                ->first(['information_contact_email', 'phone_whatsapp', 'information_contact_phone']);
-
-            if (!$cfg) {
-                return ['email' => null, 'phone' => null];
-            }
-
-            return [
-                'email' => $cfg->information_contact_email ?: null,
-                'phone' => $cfg->phone_whatsapp
-                        ?: ($cfg->information_contact_phone ?: null),
-            ];
-        } catch (\Throwable $e) {
-            Log::info('resolveTenantAdminContact failed', ['error' => $e->getMessage()]);
-            return ['email' => null, 'phone' => null];
-        }
-    }
+    // Los avisos a la tienda (correo y WhatsApp) viven en
+    // App\Services\Marketplace\MarketplaceNotifier desde 2026-12-06; el contacto
+    // lo resuelve StoreContactResolver.
 }

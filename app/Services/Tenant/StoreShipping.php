@@ -203,6 +203,19 @@ class StoreShipping
     }
 
     /** Medios de pago que acepta la tienda, o null si no marcó ninguno. */
+    /**
+     * ¿La tienda ya dijo cómo le pagan los compradores de ebaemy.com (Yape,
+     * Plin, transferencia, efectivo o tarjeta)? Lo usa el aviso del Inicio:
+     * a 2026-12-05 ninguna de las 10 tiendas lo había rellenado.
+     */
+    public function payConfigured(): bool
+    {
+        if (!$this->isConfirmed()) {
+            return false;
+        }
+        return $this->paySummary($this->settings()) !== null;
+    }
+
     private function paySummary(ShippingSetting $st): ?array
     {
         if (!$this->hasPayColumns()) {

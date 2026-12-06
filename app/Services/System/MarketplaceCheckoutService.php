@@ -429,16 +429,13 @@ class MarketplaceCheckoutService
      */
     private function safeNotifyCustomer(MarketplaceOrder $order): void
     {
-        if (empty($order->customer_email)) {
-            return;
-        }
-
+        // Encolado y por los dos canales (WhatsApp de la plataforma + correo),
+        // con el enlace con token al pedido. Antes era solo correo, en linea
+        // en el POST del checkout, y 7 de 31 compradores no dejaron correo.
         try {
-            SystemConfiguration::setConfigSmtpMail();
-            Mail::to($order->customer_email)
-                ->send(new MarketplaceOrderConfirmationMail($order));
+            app(\App\Services\Marketplace\MarketplaceNotifier::class)->confirmationToBuyer($order);
         } catch (\Throwable $e) {
-            Log::warning('marketplace customer confirmation mail failed', [
+            Log::warning('marketplace customer confirmation notify failed', [
                 'order' => $order->order_number,
                 'error' => $e->getMessage(),
             ]);

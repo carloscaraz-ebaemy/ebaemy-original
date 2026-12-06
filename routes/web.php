@@ -2003,6 +2003,18 @@ if ($hostname) {
              ->middleware('throttle:30,1,marketplace.order.confirmation')
              ->where('number', 'MP-[A-Z0-9\-]+')->name('marketplace.order.confirmation');
 
+        // La TIENDA confirma o anula un pedido del marketplace en un toque desde
+        // el WhatsApp que recibe (token propio del subpedido, sin entrar al panel).
+        Route::get('marketplace/tienda/pedido/{sub}/{token}', 'MarketplaceStoreConfirmController@show')
+             ->middleware('throttle:60,1,marketplace.store.confirm')
+             ->whereNumber('sub')->where('token', '[A-Za-z0-9]{20,64}')->name('marketplace.store.confirm');
+        Route::post('marketplace/tienda/pedido/{sub}/{token}/confirmar', 'MarketplaceStoreConfirmController@confirm')
+             ->middleware('throttle:20,1,marketplace.store.confirm.yes')
+             ->whereNumber('sub')->where('token', '[A-Za-z0-9]{20,64}')->name('marketplace.store.confirm.yes');
+        Route::post('marketplace/tienda/pedido/{sub}/{token}/anular', 'MarketplaceStoreConfirmController@reject')
+             ->middleware('throttle:20,1,marketplace.store.confirm.no')
+             ->whereNumber('sub')->where('token', '[A-Za-z0-9]{20,64}')->name('marketplace.store.confirm.no');
+
         // ─── MercadoPago: return + webhook + retry ───────────────────────────
         // Return: MP redirige aquí tras pago (success/failure/pending).
         Route::get('marketplace/payment/return',   'MarketplaceCheckoutController@paymentReturn')

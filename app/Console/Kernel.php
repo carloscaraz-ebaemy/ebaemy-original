@@ -245,12 +245,14 @@ class Kernel extends ConsoleKernel
                  ->withoutOverlapping()
                  ->appendOutputTo(storage_path('logs/marketplace_abandoned.log'));
 
-        // Recordatorios al TENANT cuando un subpedido sigue 'pending'
-        // pasadas 2h. Email + WhatsApp, max 3 envios, cooldown 12h.
-        $schedule->command('marketplace:remind-pending-tenant-orders')
+        // SLA del pedido en la tienda (2026-12-06): recordatorios a las 2 h,
+        // 24 h (+ alerta al SuperAdmin) y 72 h (+ aviso al comprador); a los
+        // 7 días sin atender se anula y vuelve el stock. Sustituye al
+        // recordatorio anterior, que nunca llegó a enviar nada.
+        $schedule->command('marketplace:order-sla')
                  ->hourly()
                  ->withoutOverlapping()
-                 ->appendOutputTo(storage_path('logs/marketplace_tenant_reminders.log'));
+                 ->appendOutputTo(storage_path('logs/marketplace_order_sla.log'));
 
         // Marketplace: regenerar feed Meta cada 6 horas
         $schedule->command('marketplace:sync feed --platform=meta')

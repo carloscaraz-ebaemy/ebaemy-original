@@ -2,13 +2,15 @@
     <!-- Aviso del Inicio. El servidor (/items/marketplace-invite) decide si se
          muestra y cuál (solo admin, solo tiendas que venden en línea):
           - kind=shipping: confirmar cómo envía. Va primero, publicar lo exige.
+          - kind=pay:      decir cómo le pagan (Yape/Plin/transferencia); va en
+                           la misma ventana de Envíos y el comprador lo ve al pedir.
           - kind=video:    poner el enlace de un video (TikTok/YouTube/Instagram)
                            en la ficha del producto. Lleva el paso a paso.
           - kind=ads:      pedir a ebaemy una campaña (botón «📣 Publicidad»).
           - kind=publish:  publicar en ebaemy.com lo que aún no está.
          Cada uno se cierra para siempre con «Ahora no». -->
     <div v-if="data && data.show && !closed" class="mpi" role="region" :aria-label="title">
-        <div class="mpi__icon" aria-hidden="true">{{ isShipping ? '🚚' : (isReturns ? '↩️' : (isVideo ? '🎬' : (isAds ? '📣' : '🌐'))) }}</div>
+        <div class="mpi__icon" aria-hidden="true">{{ isShipping ? '🚚' : (isPay ? '💳' : (isReturns ? '↩️' : (isVideo ? '🎬' : (isAds ? '📣' : '🌐')))) }}</div>
         <div class="mpi__text">
             <span class="mpi__badge">Nuevo</span>
             <h3 class="mpi__title">{{ title }}</h3>
@@ -20,6 +22,13 @@
                 <p v-if="data.published > 0" class="mpi__stat">
                     Mientras tanto, tus productos en ebaemy.com dicen «A coordinar con la tienda».
                 </p>
+            </template>
+            <template v-else-if="isPay">
+                <p class="mpi__body">
+                    Cuando alguien te compra en ebaemy.com, ve al instante cómo pagarte: tu Yape, Plin,
+                    transferencia o contra entrega. Sin eso tiene que esperar a que le escribas.
+                </p>
+                <p class="mpi__stat">Hoy tus {{ data.published }} productos en ebaemy.com dicen «la tienda te indicará cómo pagar».</p>
             </template>
             <template v-else-if="isReturns">
                 <p class="mpi__body">
@@ -59,14 +68,14 @@
             </template>
         </div>
         <div class="mpi__actions">
-            <button type="button" class="mpi__btn" @click="go">{{ isShipping ? 'Configurar envíos' : (isReturns ? 'Completar política' : (isVideo ? 'Ir a mis productos' : (isAds ? 'Ver cómo funciona' : 'Publicar mis productos'))) }}</button>
+            <button type="button" class="mpi__btn" @click="go">{{ isShipping ? 'Configurar envíos' : (isPay ? 'Indicar cómo me pagan' : (isReturns ? 'Completar política' : (isVideo ? 'Ir a mis productos' : (isAds ? 'Ver cómo funciona' : 'Publicar mis productos')))) }}</button>
             <button type="button" class="mpi__later" @click="later">Ahora no</button>
         </div>
     </div>
 </template>
 
 <script>
-const KEYS = { publish: 'aviso-marketplace-2026-10', shipping: 'aviso-envios-2026-10', returns: 'aviso-cambios-2026-10', ads: 'aviso-publicidad-2026-10', video: 'aviso-video-2026-12' };
+const KEYS = { publish: 'aviso-marketplace-2026-10', shipping: 'aviso-envios-2026-10', pay: 'aviso-pagos-2026-12', returns: 'aviso-cambios-2026-10', ads: 'aviso-publicidad-2026-10', video: 'aviso-video-2026-12' };
 
 export default {
     name: 'MarketplaceInvite',
@@ -75,11 +84,13 @@ export default {
     },
     computed: {
         isShipping() { return this.data && this.data.kind === 'shipping'; },
+        isPay() { return this.data && this.data.kind === 'pay'; },
         isReturns() { return this.data && this.data.kind === 'returns'; },
         isAds() { return this.data && this.data.kind === 'ads'; },
         isVideo() { return this.data && this.data.kind === 'video'; },
         title() {
             if (this.isShipping) return 'Confirma cómo envías tus productos';
+            if (this.isPay) return 'Di cómo te pagan los compradores de ebaemy.com';
             if (this.isReturns) return 'Publica tu política de cambios';
             if (this.isAds) return 'Anuncia tus productos en Facebook e Instagram';
             if (this.isVideo) return 'Muestra tus productos en video';
@@ -99,6 +110,7 @@ export default {
             // Envíos y cambios no se marcan como vistos al pulsar: si no los
             // guarda, la tarjeta vuelve a salir.
             if (this.isShipping) { window.location.href = '/items_ecommerce?envios=1'; return; }
+            if (this.isPay) { window.location.href = '/items_ecommerce?envios=1'; return; }
             if (this.isReturns) { window.location.href = '/items_ecommerce?cambios=1'; return; }
             // Publicidad sí se marca: es un aviso, no una tarea pendiente.
             if (this.isAds) { this.mark('completed').then(() => { window.location.href = '/items_ecommerce?publicidad=1'; }); return; }

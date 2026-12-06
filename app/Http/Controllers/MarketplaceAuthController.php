@@ -449,9 +449,33 @@ class MarketplaceAuthController extends Controller
             ->limit(50)
             ->select('o.*', 'h.fqdn as tenant_fqdn')
             ->get();
+
+        // Lo que la tienda hizo con cada paquete, el enlace con token al pedido
+        // y el WhatsApp de la tienda: antes esta pantalla no tenía ninguna
+        // salida (ni detalle, ni escribir, ni «tuve un problema»).
+        $subs = \App\Models\System\TenantMarketplaceOrder::query()
+            ->whereIn('tenant_order_id', $orders->pluck('order_id')->filter()->all())
+            ->whereIn('hostname_id', $orders->pluck('hostname_id')->filter()->all())
+            ->with('marketplaceOrder')
+            ->get()
+            ->keyBy(fn ($s) => $s->hostname_id . ':' . $s->tenant_order_id);
+        $whatsapp = \DB::connection('system')->table('marketplace_listings')
+            ->whereIn('hostname_id', $orders->pluck('hostname_id')->filter()->unique()->all())
+            ->whereNotNull('seller_whatsapp')
+            ->orderByDesc('updated_at')
+            ->get(['hostname_id', 'seller_whatsapp'])
+            ->unique('hostname_id')
+            ->mapWithKeys(function ($r) {
+                $d = preg_replace('/\D+/', '', (string) $r->seller_whatsapp);
+                if (strlen($d) === 9) $d = '51' . $d;
+                return [$r->hostname_id => strlen($d) >= 11 ? $d : null];
+            });
+
         return view('marketplace.auth.orders', [
-            'user'   => $user,
-            'orders' => $orders,
+            'user'     => $user,
+            'orders'   => $orders,
+            'subs'     => $subs,
+            'whatsapp' => $whatsapp,
         ]);
     }
 

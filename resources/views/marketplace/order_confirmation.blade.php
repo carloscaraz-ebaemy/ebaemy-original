@@ -101,7 +101,7 @@
                 <h2>{{ $multi ? 'Tus ' . $packages->count() . ' paquetes' : 'Tu pedido' }}</h2>
                 @foreach($packages as $pk)
                     @php
-                        [$stLabel, $stClass] = $statusText[$pk->status] ?? ['Avisando a la tienda…', 'is-wait'];
+                        [$stLabel, $stClass] = $pk->label ?? ($statusText[$pk->status] ?? ['Avisando a la tienda…', 'is-wait']);
                         $ship = $pk->ship;
                         $waText = 'Hola ' . $pk->name . ', hice el pedido ' . $order->order_number . ' en ebaemy'
                                 . ($order->customer_name ? ' a nombre de ' . $order->customer_name : '') . '.';
@@ -150,6 +150,9 @@
                                         <p class="mp-ok-pay__n">La tienda te indicará cómo pagar cuando te escriba (Yape, Plin, transferencia o contra entrega).</p>
                                     @endif
                                 </div>
+                            @endif
+                            @if(!empty($pk->tracking))
+                                <a class="mp-ok-wa" href="{{ $pk->tracking }}" target="_blank" rel="noopener" style="background:#fff;color:var(--mp-ink,#111);border:1px solid #e5e7eb">📦 Seguir el envío</a>
                             @endif
                             @if($pk->whatsapp)
                                 <a class="mp-ok-wa" href="https://wa.me/{{ $pk->whatsapp }}?text={{ rawurlencode($waText) }}" target="_blank" rel="noopener">💬 Escribir a {{ $pk->name }}</a>

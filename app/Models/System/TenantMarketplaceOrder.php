@@ -42,6 +42,17 @@ class TenantMarketplaceOrder extends Model
         'dispatched_at',
         'reminder_sent_at',
         'reminder_count',
+        // Fase 1 (2026-12-06): enlace de confirmación, estado real en la
+        // tienda, guía, y marcas del SLA.
+        'confirm_token',
+        'tenant_status',
+        'tenant_status_at',
+        'tracking_code',
+        'tracking_url',
+        'store_confirmed_at',
+        'admin_alerted_at',
+        'buyer_alerted_at',
+        'expired_at',
     ];
 
     protected $casts = [
@@ -53,7 +64,42 @@ class TenantMarketplaceOrder extends Model
         'dispatched_at'            => 'datetime',
         'reminder_sent_at'         => 'datetime',
         'reminder_count'           => 'integer',
+        'tenant_status'            => 'integer',
+        'tenant_status_at'         => 'datetime',
+        'store_confirmed_at'       => 'datetime',
+        'admin_alerted_at'         => 'datetime',
+        'buyer_alerted_at'         => 'datetime',
+        'expired_at'               => 'datetime',
     ];
+
+    /**
+     * Qué ve el comprador de ESTE paquete. El `status` de la tabla dice si el
+     * pedido llegó a la tienda (pending/dispatched/failed); `tenant_status`
+     * dice qué hizo la tienda con él (status_order_id espejo). Manda el
+     * segundo cuando existe.
+     *
+     * @return array{0: string, 1: string} [texto, clase css]
+     */
+    public function buyerStatusLabel(): array
+    {
+        if ($this->status === self::STATUS_CANCELLED || (int) $this->tenant_status === 5) {
+            return [$this->expired_at ? 'Anulado: la tienda no lo confirmó a tiempo' : 'Cancelado por la tienda', 'is-bad'];
+        }
+        if ($this->status === self::STATUS_DELIVERED || (int) $this->tenant_status === 6) {
+            return ['Entregado', 'is-ok'];
+        }
+        return match ((int) $this->tenant_status) {
+            2 => ['Confirmado por la tienda', 'is-ok'],
+            3 => ['La tienda está preparando tu pedido', 'is-ok'],
+            4 => ['Enviado' . ($this->tracking_code ? ' · guía ' . $this->tracking_code : ''), 'is-ok'],
+            default => match ($this->status) {
+                self::STATUS_PENDING    => ['Avisando a la tienda…', 'is-wait'],
+                self::STATUS_DISPATCHED => ['La tienda ya tiene tu pedido, falta que lo confirme', 'is-wait'],
+                self::STATUS_FAILED     => ['No pudimos avisar a la tienda todavía; lo reintentamos en minutos', 'is-wait'],
+                default                 => [ucfirst((string) $this->status), 'is-wait'],
+            },
+        };
+    }
 
     public const STATUS_PENDING    = 'pending';
     public const STATUS_DISPATCHED = 'dispatched';

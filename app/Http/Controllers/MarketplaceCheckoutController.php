@@ -705,6 +705,10 @@ class MarketplaceCheckoutController extends Controller
                 'whatsapp' => $wa ?: null,
                 'items'    => $items,
                 'status'   => $sub->status ?? 'pending',
+                // Lo que hizo la tienda con el paquete (confirmado, preparando,
+                // enviado con guía...): lo escribe SyncMarketplaceSubOrderState.
+                'label'    => $sub ? $sub->buyerStatusLabel() : ['Avisando a la tienda…', 'is-wait'],
+                'tracking' => $sub?->tracking_url,
                 'coupon'   => $sub?->coupon_code,
                 'discount' => $discount,
                 'total'    => max(0, $subtotal - $discount),

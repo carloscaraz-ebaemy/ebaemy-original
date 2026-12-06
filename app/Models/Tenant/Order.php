@@ -9,6 +9,38 @@
 
     class Order extends ModelTenant
     {
+        /**
+         * Pedido del marketplace (external_order_ref MP-*) que cambia de
+         * estado en la tienda: se avisa al sistema central para que el
+         * comprador lo vea al instante (SyncMarketplaceSubOrderState).
+         * Best-effort: nunca puede tumbar el guardado del pedido.
+         */
+        protected static function booted()
+        {
+            static::updated(function (Order $order) {
+                try {
+                    if (!$order->wasChanged('status_order_id')) {
+                        return;
+                    }
+                    $ref = (string) ($order->external_order_ref ?? '');
+                    if (strncmp($ref, 'MP-', 3) !== 0) {
+                        return;
+                    }
+                    $hostname = app(\Hyn\Tenancy\Contracts\CurrentHostname::class);
+                    if (!$hostname) {
+                        return;
+                    }
+                    \App\Jobs\Marketplace\SyncMarketplaceSubOrderState::dispatch(
+                        (int) $hostname->id,
+                        (int) $order->id,
+                        (int) $order->status_order_id
+                    )->onQueue('default');
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::info('Order marketplace state hook skipped', ['order' => $order->id, 'error' => $e->getMessage()]);
+                }
+            });
+        }
+
     use \App\Traits\HasAmountDuePayments;
 
         use SoftDeletes;

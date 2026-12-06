@@ -2168,6 +2168,15 @@ class ItemController extends Controller
             }
         }
 
+        // «¿Cómo te pagan?» (2026-12-06): con los envíos confirmados pero sin
+        // Yape/Plin/transferencia, el comprador del marketplace llega a la
+        // confirmación sin saber cómo pagar y la tienda tiene que perseguirlo.
+        // Vive en la misma ventana de Envíos. Solo a quien ya publica.
+        if ($published > 0 && $shipping->available() && $shipping->isConfirmed()
+            && !$shipping->payConfigured() && !$cerro('aviso-pagos-2026-12')) {
+            return ['show' => true, 'kind' => 'pay', 'published' => $published];
+        }
+
         // Después, la política de cambios: Google y la ley la piden, y hoy la
         // página «Cambios y devoluciones» de las tiendas está vacía.
         if ($candidates->count() > 0 && !app(\App\Services\Tenant\StoreReturnsPolicy::class)->isConfigured()

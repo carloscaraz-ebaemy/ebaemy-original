@@ -27,6 +27,17 @@
                         default      => ucfirst($o->status),
                     };
                     $statusClass = 'is-' . $o->status;
+                    // Paquete del marketplace: estado real en la tienda, enlace al
+                    // pedido (con token) y guía si ya salió.
+                    $pk = ($subs ?? collect())->get($o->hostname_id . ':' . $o->order_id);
+                    if ($pk) {
+                        [$statusLabel, $cls] = $pk->buyerStatusLabel();
+                        $statusClass = $cls === 'is-bad' ? 'is-cancelled' : ($cls === 'is-ok' ? 'is-completed' : 'is-confirmed');
+                    }
+                    $mpUrl = $pk && $pk->marketplaceOrder ? $pk->marketplaceOrder->publicUrl() : null;
+                    $wa    = ($whatsapp ?? collect())->get($o->hostname_id);
+                    $waTxt = 'Hola, soy ' . ($user->name ?? 'un comprador de ebaemy') . '. Te escribo por mi pedido '
+                           . ($pk && $pk->marketplaceOrder ? $pk->marketplaceOrder->order_number : '#' . $o->order_id) . ' de ebaemy.com.';
                 @endphp
                 <article class="mp-order-card">
                     <div class="mp-order-card__head">
@@ -52,6 +63,18 @@
                                 {{ \Carbon\Carbon::parse($o->cancelled_at)->isoFormat('D MMM YYYY') }}
                             @endif
                         </p>
+                    </div>
+                    <div class="mp-order-card__acts" style="display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 14px">
+                        @if($mpUrl)
+                            <a class="mp-orders-cta" style="padding:8px 12px;font-size:13px" href="{{ $mpUrl }}">Ver pedido y cómo pagar</a>
+                        @endif
+                        @if($pk && $pk->tracking_url)
+                            <a class="mp-orders-cta" style="padding:8px 12px;font-size:13px;background:#fff;color:inherit;border:1px solid #e5e7eb" href="{{ $pk->tracking_url }}" target="_blank" rel="noopener">📦 Seguir el envío</a>
+                        @endif
+                        @if($wa)
+                            <a class="mp-orders-cta" style="padding:8px 12px;font-size:13px;background:#25d366;color:#fff" href="https://wa.me/{{ $wa }}?text={{ rawurlencode($waTxt) }}" target="_blank" rel="noopener">💬 Escribir a la tienda</a>
+                        @endif
+                        <a class="mp-orders-cta" style="padding:8px 12px;font-size:13px;background:#fff;color:inherit;border:1px solid #e5e7eb" href="{{ route('marketplace.shipping_returns') }}#garantia-7-dias">Tuve un problema</a>
                     </div>
                 </article>
             @endforeach
