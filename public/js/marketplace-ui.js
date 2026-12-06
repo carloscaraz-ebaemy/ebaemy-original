@@ -1477,6 +1477,8 @@ window.mpBindGallery = mpBindGallery;
             btn.classList.add('is-added');
             btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
             if (window.mpCartBadgeUpdate) window.mpCartBadgeUpdate(data.summary);
+            // Hoja «✓ Agregado» del celular (partials/cart-added-sheet).
+            window.dispatchEvent(new CustomEvent('mp:cart-added', { detail: data }));
             // Aviso para lector de pantalla (aria-live) y visual breve: el
             // '+' solo cambiaba a un check, sin texto (2026-11-19).
             if (window.mpAnnounce) {

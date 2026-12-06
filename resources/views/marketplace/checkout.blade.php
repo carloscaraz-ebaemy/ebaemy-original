@@ -589,6 +589,8 @@
                     <li>Recibes tu boleta o factura{{ $stores->count() > 1 ? ' de cada tienda' : '' }} y tu {{ $stores->count() > 1 ? 'paquete' : 'pedido' }}.</li>
                 </ol>
             </div>
+            {{-- En el celular el pie grande se oculta (mp-checkout.css): quedan estos enlaces. --}}
+            <p class="mp-co-legal">Al confirmar aceptas los <a href="{{ route('marketplace.terms') }}">Términos</a> · <a href="{{ route('marketplace.privacy') }}">Privacidad</a> · <a href="{{ route('marketplace.shipping_returns') }}">Envíos y devoluciones</a></p>
         </aside>
     </div>
 

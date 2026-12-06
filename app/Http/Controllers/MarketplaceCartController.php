@@ -22,6 +22,31 @@ class MarketplaceCartController extends Controller
         $stores  = $this->cart->groupedByStore();
         $summary = $this->cart->summary();
 
+        // Rediseño del carrito (2026-12-05): precio anterior y ahorro por línea
+        // y «Suma al mismo paquete» (productos de la misma tienda: van en el
+        // mismo envío). Solo lectura; el carrito en sesión no cambia.
+        $ids = $stores->flatMap(fn ($s) => collect($s['items'])->pluck('listing_id'))->unique()->values();
+        $listings = $ids->isEmpty() ? collect() : \App\Models\System\MarketplaceListing::whereIn('id', $ids)
+            ->get(['id', 'is_on_offer', 'original_price', 'price', 'offer_ends_at'])->keyBy('id');
+        $savings = 0.0;
+        $stores = $stores->map(function ($store) use ($listings, $ids, &$savings) {
+            $store['items'] = collect($store['items'])->map(function ($line) use ($listings, &$savings) {
+                $l = $listings->get($line['listing_id']);
+                $orig = null;
+                if ($l && empty($line['listing_variant_id']) && $l->is_on_offer
+                    && (!$l->offer_ends_at || $l->offer_ends_at->isFuture())
+                    && (float) $l->original_price > (float) $line['price']) {
+                    $orig = (float) $l->original_price;
+                    $savings += ($orig - (float) $line['price']) * (int) $line['quantity'];
+                }
+                $line['original_price'] = $orig;
+                return $line;
+            })->all();
+            $store['suggestions'] = self::sameStoreSuggestions((int) $store['hostname_id'], $ids->all(), 3);
+            return $store;
+        });
+        $summary['savings'] = round($savings, 2);
+
         // Si el carrito está vacío, mostramos "Vistos recientemente" como
         // path de recovery: el comprador que abandonó algo en una sesión
         // anterior puede retomarlo desde aquí.
@@ -32,6 +57,38 @@ class MarketplaceCartController extends Controller
         }
 
         return view('marketplace.cart', compact('stores', 'summary', 'recentlyViewed'));
+    }
+
+    /**
+     * Hasta $n productos publicados de la misma tienda que no están en el
+     * carrito, primero los que están en oferta. Para «Suma al mismo paquete».
+     */
+    private static function sameStoreSuggestions(int $hostnameId, array $exclude, int $n): array
+    {
+        if ($hostnameId <= 0) {
+            return [];
+        }
+        try {
+            return \App\Models\System\MarketplaceListing::published()
+                ->where('hostname_id', $hostnameId)
+                ->whereNotIn('id', $exclude ?: [0])
+                ->where('has_variants', false)
+                ->orderByDesc('is_on_offer')
+                ->orderByDesc('view_count')
+                ->limit($n)
+                ->get(['id', 'slug', 'title', 'price', 'image_url', 'thumb_image_url', 'is_on_offer', 'original_price'])
+                ->map(fn ($l) => [
+                    'slug'  => $l->slug,
+                    'title' => $l->title,
+                    'price' => (float) $l->price,
+                    'old'   => $l->is_on_offer && (float) $l->original_price > (float) $l->price ? (float) $l->original_price : null,
+                    'image' => \App\Services\Marketplace\ImageVariantUrl::sibling($l->thumb_image_url ?: $l->image_url, ['_medium', '_small'])
+                               ?: ($l->thumb_image_url ?: $l->image_url),
+                    'url'   => route('marketplace.item', $l->slug),
+                ])->all();
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     /**
@@ -88,9 +145,15 @@ class MarketplaceCartController extends Controller
             ? 'Este producto lo envía ' . ($line['tenant_name'] ?? 'otra tienda') . ': llega en un paquete aparte de tus otros productos.'
             : null;
 
+        // Para la hoja «✓ Agregado» del celular: hasta 3 productos de la misma
+        // tienda (van en el mismo paquete, sin otro envío).
+        $enCarrito = collect($this->cart->get()['items'])->pluck('listing_id')->all();
+        $suggestions = self::sameStoreSuggestions((int) ($line['hostname_id'] ?? 0), $enCarrito, 3);
+
         return response()->json([
             'success'      => true,
             'message'      => 'Producto añadido al carrito',
+            'suggestions'  => $suggestions,
             'line'         => $line,
             'summary'      => $this->cart->summary(),
             'package_note' => $packageNote,

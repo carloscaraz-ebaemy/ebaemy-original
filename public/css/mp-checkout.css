@@ -452,3 +452,11 @@ input.mp-co-invalid, select.mp-co-invalid, textarea.mp-co-invalid {
 .mp-co-pkg-agency p { margin: 0 0 6px; font-size: 13px; color: #7c2d12; }
 .mp-co-pkg-agency select { width: 100%; min-height: 42px; font-size: 16px; border-radius: 10px; border: 1px solid #e2e8e6; padding: 0 10px; background: #fff; }
 @media (max-width: 380px) { .mp-co-mode__box { padding: 10px 11px; } .mp-co-mode__box strong { font-size: 14px; } }
+
+/* Sin el pie grande en el celular al pagar (2026-12-05), como en las apps. */
+.mp-co-legal { margin: 12px 0 0; font-size: 12.5px; color: #6b7280; text-align: center; line-height: 1.5; }
+.mp-co-legal a { color: #4b5563; }
+@media (max-width: 899px) {
+    body:has(.mp-co-summary) .mp-footer,
+    body:has(.mp-co-summary) .mp-trust-sticky--footer { display: none; }
+}

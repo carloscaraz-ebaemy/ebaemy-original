@@ -59,7 +59,7 @@
                             @endif
                             <div style="font-weight:400;font-size:12px;color:#6b7280;margin-top:2px">
                                 <span data-store-count>{{ $store['item_count'] }}</span> <span data-store-count-word>{{ $store['item_count'] === 1 ? 'unidad' : 'unidades' }}</span>
-                                · El envío se calcula al elegir tu distrito
+                                · Envío: se calcula con tu destino
                             </div>
                         </div>
                         <div class="mp-cart-store-subtotal" data-store-subtotal>S/ {{ number_format($store['subtotal'], 2) }}</div>
@@ -86,18 +86,51 @@
                                 @if(!empty($line['variant_name']))
                                     <div style="font-size:12.5px;color:#4b5563;margin-top:2px">{{ $line['variant_name'] }}</div>
                                 @endif
+                                {{-- Precio unitario, el anterior y lo que ahorra (2026-12-05). --}}
+                                <div class="mp-cart-line-unit">
+                                    <strong>S/ {{ number_format($line['price'], 2) }}</strong>
+                                    @if(!empty($line['original_price']))
+                                        <s>S/ {{ number_format($line['original_price'], 2) }}</s>
+                                        <span class="mp-cart-line-save" data-save-unit="{{ $line['original_price'] - $line['price'] }}">Ahorras S/ {{ number_format(($line['original_price'] - $line['price']) * $line['quantity'], 2) }}</span>
+                                    @endif
+                                </div>
                                 <div class="mp-cart-line-controls">
                                     <div class="mp-cart-qty">
                                         <button type="button" class="mp-cart-qty-dec" aria-label="Disminuir">−</button>
-                                        <input type="number" value="{{ $line['quantity'] }}" min="1" max="99" class="mp-cart-qty-input">
+                                        <input type="number" value="{{ $line['quantity'] }}" min="1" max="99" class="mp-cart-qty-input" aria-label="Cantidad">
                                         <button type="button" class="mp-cart-qty-inc" aria-label="Aumentar">+</button>
                                     </div>
-                                    <button type="button" class="mp-cart-line-remove" aria-label="Eliminar">🗑️</button>
                                     <span class="mp-cart-line-price">S/ {{ number_format($line['price'] * $line['quantity'], 2) }}</span>
+                                </div>
+                                <div class="mp-cart-line-actions">
+                                    <button type="button" class="mp-cart-line-save-later" data-listing-id="{{ $line['listing_id'] }}">Guardar para después</button>
+                                    <button type="button" class="mp-cart-line-remove">Eliminar</button>
                                 </div>
                             </div>
                         </div>
                     @endforeach
+
+                    {{-- «Suma al mismo paquete»: productos de esta tienda, que
+                         viajan en el mismo envío. --}}
+                    @if(!empty($store['suggestions']))
+                        <div class="mp-cart-more">
+                            <p class="mp-cart-more__title">Suma al mismo paquete <span>· sin otro envío</span></p>
+                            <div class="mp-cart-more__grid">
+                                @foreach($store['suggestions'] as $sg)
+                                    <div class="mp-cart-more__item">
+                                        <a href="{{ $sg['url'] }}" class="mp-cart-more__img">
+                                            @if($sg['image'])<img src="{{ $sg['image'] }}" alt="{{ $sg['title'] }}" loading="lazy" decoding="async">@endif
+                                        </a>
+                                        <a href="{{ $sg['url'] }}" class="mp-cart-more__name">{{ $sg['title'] }}</a>
+                                        <div class="mp-cart-more__row">
+                                            <span><strong>S/ {{ number_format($sg['price'], 2) }}</strong>@if($sg['old'])<s>S/ {{ number_format($sg['old'], 2) }}</s>@endif</span>
+                                            <button type="button" class="mp-cart-more__add" data-add-slug="{{ $sg['slug'] }}" aria-label="Agregar {{ $sg['title'] }}">+</button>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
                 </section>
             @endforeach
         </div>
@@ -106,6 +139,9 @@
             <h3>Resumen</h3>
             <div class="mp-cart-summary-row"><span>Productos</span><span data-summary-count>{{ $summary['count'] }}</span></div>
             <div class="mp-cart-summary-row"><span>Subtotal</span><span data-summary-subtotal>S/ {{ number_format($summary['subtotal'], 2) }}</span></div>
+            @if(($summary['savings'] ?? 0) > 0)
+                <div class="mp-cart-summary-row mp-cart-summary-row--save"><span>Ahorras</span><span data-summary-savings>S/ {{ number_format($summary['savings'], 2) }}</span></div>
+            @endif
             {{-- El marketplace no cobra el envío: lo paga el comprador a cada tienda
                  al coordinar. Por eso no se suma al total, y se dice. --}}
             <div class="mp-cart-summary-row" style="color:#6b7280"><span>Envío</span><span>Se calcula en el siguiente paso</span></div>
@@ -123,6 +159,19 @@
             </div>
         </aside>
     </div>
+
+    {{-- Barra fija del celular: total, ahorro y «Continuar» siempre a la vista. --}}
+    <div class="mp-cart-bar" role="region" aria-label="Total del carrito">
+        <div class="mp-cart-bar__total">
+            <small>TOTAL</small>
+            <strong data-summary-total>S/ {{ number_format($summary['total'], 2) }}</strong>
+            @if(($summary['savings'] ?? 0) > 0)
+                <em>Ahorras <span data-summary-savings>S/ {{ number_format($summary['savings'], 2) }}</span></em>
+            @endif
+        </div>
+        <a href="{{ route('marketplace.checkout') }}" class="mp-cart-bar__go">Continuar (<span data-summary-count>{{ $summary['count'] }}</span>) →</a>
+    </div>
+    <p class="mp-cart-legal"><a href="{{ route('marketplace.terms') }}">Términos</a> · <a href="{{ route('marketplace.privacy') }}">Privacidad</a> · <a href="{{ route('marketplace.shipping_returns') }}">Envíos y devoluciones</a></p>
 @endif
 
 <script>
@@ -195,6 +244,7 @@
     function recalcTotals() {
         let grandSubtotal = 0;
         let grandCount = 0;
+        let grandSave = 0;
 
         document.querySelectorAll('.mp-cart-store').forEach(store => {
             let storeSubtotal = 0;
@@ -207,6 +257,8 @@
                 storeCount += qty;
                 const priceEl = line.querySelector('.mp-cart-line-price');
                 if (priceEl) priceEl.textContent = fmtMoney(lineTotal);
+                const saveEl = line.querySelector('[data-save-unit]');
+                if (saveEl) { const su = parseFloat(saveEl.dataset.saveUnit) || 0; grandSave += su * qty; saveEl.textContent = 'Ahorras ' + fmtMoney(su * qty); }
             });
             grandSubtotal += storeSubtotal;
             grandCount += storeCount;
@@ -221,6 +273,7 @@
         document.querySelectorAll('[data-summary-count]').forEach(el => el.textContent = grandCount);
         document.querySelectorAll('[data-summary-subtotal]').forEach(el => el.textContent = fmtMoney(grandSubtotal));
         document.querySelectorAll('[data-summary-total]').forEach(el => el.textContent = fmtMoney(grandSubtotal));
+        document.querySelectorAll('[data-summary-savings]').forEach(el => el.textContent = fmtMoney(grandSave));
 
         // Si el cart quedo vacio, recargamos para que el server muestre el
         // empty state ("Tu carrito esta vacio") — seria raro mantener el
@@ -297,6 +350,27 @@
         dec?.addEventListener('click', () => commit(parseInt(input.value, 10) - 1));
         inc?.addEventListener('click', () => commit(parseInt(input.value, 10) + 1));
         input?.addEventListener('change', () => commit(parseInt(input.value, 10) || 1));
+        // «Guardar para después»: pasa a favoritos y sale del carrito.
+        const later = line.querySelector('.mp-cart-line-save-later');
+        later?.addEventListener('click', function () {
+            later.disabled = true;
+            const favUrl = window.MP && window.MP.routes && window.MP.routes['marketplace.favorites.toggle'];
+            const toggleFav = () => window.mpCsrfHeaders({ 'Content-Type': 'application/json', 'Accept': 'application/json' })
+                .then(h => fetch(favUrl, { method: 'POST', headers: h, credentials: 'same-origin', body: JSON.stringify({ listing_id: parseInt(later.dataset.listingId, 10) }) }))
+                .then(r => r.json());
+            (favUrl ? toggleFav().then(r => (r && r.success && !r.is_favorited) ? toggleFav() : r) : Promise.resolve())
+                .then(() => deleteLine(listingId))
+                .then(function (resp) {
+                    if (resp && resp.success) {
+                        line.remove();
+                        document.querySelectorAll('.mp-cart-store').forEach(store => { if (!store.querySelector('.mp-cart-line')) store.remove(); });
+                        recalcTotals();
+                        applySummary(resp.summary);
+                        if (window.mpAnnounce) window.mpAnnounce('Guardado en tus favoritos', { toast: true });
+                    } else { later.disabled = false; }
+                })
+                .catch(() => { later.disabled = false; });
+        });
         rm?.addEventListener('click', function () {
             if (!confirm('¿Quitar este producto del carrito?')) return;
             // Quitamos el line visual antes del DELETE para feedback inmediato
@@ -316,6 +390,18 @@
                     alert('No se pudo eliminar el producto.');
                 }
             }).catch(() => { lineEl.style.opacity = '1'; });
+        });
+    });
+
+    // «Suma al mismo paquete»: agrega y recarga para ver el paquete al día.
+    document.querySelectorAll('[data-add-slug]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            b.disabled = true; b.textContent = '…';
+            window.mpCsrfHeaders({ 'Content-Type': 'application/json', 'Accept': 'application/json' })
+                .then(h => fetch(@json(route('marketplace.cart.add')), { method: 'POST', headers: h, credentials: 'same-origin', body: JSON.stringify({ slug: b.dataset.addSlug, quantity: 1 }) }))
+                .then(r => r.json())
+                .then(function (resp) { if (resp && resp.success) window.location.reload(); else { b.disabled = false; b.textContent = '+'; alert((resp && resp.message) || 'No se pudo agregar.'); } })
+                .catch(() => { b.disabled = false; b.textContent = '+'; });
         });
     });
 })();

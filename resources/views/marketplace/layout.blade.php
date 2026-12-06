@@ -840,6 +840,7 @@
 
 @unless($isEmbed)
 @include('marketplace.partials.app-tabbar')
+@include('marketplace.partials.cart-added-sheet')
 @include('marketplace.partials.assistant')
 
 {{-- Web Push: expone window.ebaemyEnablePush()/DisablePush() para botones.

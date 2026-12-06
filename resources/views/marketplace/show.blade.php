@@ -818,6 +818,8 @@
                         return;
                     }
                     const data = res.data;
+                    // Hoja «✓ Agregado» del celular (partials/cart-added-sheet).
+                    window.dispatchEvent(new CustomEvent('mp:cart-added', { detail: data }));
                     btn.innerHTML = '✓ Añadido — ir al carrito';
                     btn.onclick = function () { window.location = @json(route('marketplace.cart')); };
                     btn.disabled = false;

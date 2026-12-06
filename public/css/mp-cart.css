@@ -144,3 +144,77 @@
     padding: 12px 28px; background: var(--mp-primary, #0c7c75); color: #fff;
     border-radius: 10px; text-decoration: none; font-weight: 600;
 }
+
+/* ═════════ Rediseño del carrito «como app» (2026-12-05) ═════════ */
+.mp-cart-line-unit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 4px; font-size: 13px; }
+.mp-cart-line-unit strong { font-size: 15px; color: var(--mp-ink, #111827); }
+.mp-cart-line-unit s { color: #6b7280; font-size: 12.5px; }
+.mp-cart-line-save { color: #15803d; font-weight: 700; font-size: 12.5px; }
+.mp-cart-line-actions { display: flex; gap: 16px; margin-top: 8px; }
+.mp-cart-line-actions button {
+    background: none; border: 0; padding: 4px 0; min-height: 32px; cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 600; color: #4b5563; text-decoration: underline; text-underline-offset: 3px;
+}
+.mp-cart-line-actions .mp-cart-line-remove { color: #b91c1c; width: auto; height: auto; display: inline; font-size: 13px; margin: 0; }
+.mp-cart-line-actions button:disabled { opacity: .5; cursor: progress; }
+.mp-cart-summary-row--save { color: #15803d; font-weight: 700; }
+
+.mp-cart-more { border-top: 1px dashed #e5e7eb; margin-top: 4px; padding-top: 12px; }
+.mp-cart-more__title { margin: 0 0 8px; font-size: 13.5px; font-weight: 700; color: var(--mp-ink, #111827); }
+.mp-cart-more__title span { font-weight: 500; color: #15803d; }
+.mp-cart-more__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mp-cart-more__item { display: flex; flex-direction: column; gap: 4px; min-width: 0; border: 1px solid #eef0f3; border-radius: 12px; padding: 6px; background: #fff; }
+.mp-cart-more__img { display: block; aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden; background: #f9fafb; }
+.mp-cart-more__img img { width: 100%; height: 100%; object-fit: contain; }
+.mp-cart-more__name { font-size: 11.5px; line-height: 1.3; color: #1f2937; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; text-decoration: none; }
+.mp-cart-more__row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.mp-cart-more__row span { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.mp-cart-more__row strong { font-size: 13px; }
+.mp-cart-more__row s { font-size: 11px; color: #6b7280; }
+.mp-cart-more__add {
+    flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer;
+    background: var(--mp-primary, #0c7c75); color: #fff; font-size: 18px; font-weight: 800; line-height: 1;
+}
+.mp-cart-more__add:disabled { opacity: .6; }
+
+.mp-cart-bar, .mp-cart-legal { display: none; }
+
+@media (max-width: 899px) {
+    /* Total y «Continuar» siempre a la vista; el resumen grande de abajo sobra. */
+    .mp-cart-bar {
+        display: flex; align-items: center; gap: 12px;
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100;
+        padding: 10px max(14px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+        background: #fff; border-top: 1px solid #e5ebe9; box-shadow: 0 -6px 16px rgba(15, 31, 29, .08);
+    }
+    .mp-cart-bar__total { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+    .mp-cart-bar__total small { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; color: #6b7280; }
+    .mp-cart-bar__total strong { font-size: 19px; font-weight: 800; color: var(--mp-ink, #111827); }
+    .mp-cart-bar__total em { font-style: normal; font-size: 11.5px; font-weight: 700; color: #15803d; }
+    .mp-cart-bar__go {
+        margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+        min-height: 48px; padding: 0 18px; border-radius: 12px;
+        background: var(--mp-primary, #0c7c75); color: #fff; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap;
+    }
+    .mp-cart-bar__go:hover { color: #fff; text-decoration: none; }
+    body:has(.mp-cart-bar) { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+    body:has(.mp-cart-bar) .mp-ai { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+    body:has(.mp-cart-bar) .mp-consent { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+    .mp-cart-summary .mp-cart-checkout-btn { display: none; }
+
+    /* Sin el pie grande (boletín, enlaces): como en las apps al comprar. */
+    body:has(.mp-cart-bar) .mp-footer, body:has(.mp-cart-bar) .mp-trust-sticky--footer { display: none; }
+    .mp-cart-legal { display: block; margin: 16px 0 8px; text-align: center; font-size: 12.5px; color: #6b7280; }
+    .mp-cart-legal a { color: #4b5563; }
+
+    /* Cantidades más compactas que las de 44 px (siguen siendo tocables). */
+    .mp-cart-qty { padding: 2px; border-radius: 999px; }
+    .mp-cart-qty button { width: 36px; height: 36px; font-size: 19px; border-radius: 999px; }
+    .mp-cart-qty input { width: 34px; }
+    .mp-cart-line-price { order: 0; width: auto; margin-left: auto; font-size: 15px; }
+    .mp-cart-line-controls { flex-wrap: nowrap; }
+    .mp-cart-line-img { width: 80px; height: 80px; border-radius: 10px; }
+}
+.mp-cart-more__row strong { white-space: nowrap; font-size: 12.5px; }
+.mp-cart-more__row s { white-space: nowrap; }
+.mp-cart-more__add { width: 28px; height: 28px; font-size: 16px; }
