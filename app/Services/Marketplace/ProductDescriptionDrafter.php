@@ -96,10 +96,13 @@ TXT;
         $model  = (string) config('services.anthropic.assistant_model');
 
         try {
+            // maxTokens cubre también el razonamiento interno del modelo: con
+            // 600 el texto salía cortado a mitad de frase (probado en prod).
             $response = $client->messages->create(
                 model: $model,
-                maxTokens: 600,
+                maxTokens: 2500,
                 system: [['type' => 'text', 'text' => self::SYSTEM_PROMPT, 'cacheControl' => ['type' => 'ephemeral']]],
+                outputConfig: ['effort' => 'low'],
                 messages: [['role' => 'user', 'content' => $prompt]],
             );
         } catch (RateLimitException $e) {
@@ -123,6 +126,10 @@ TXT;
             }
         }
         $texto = $this->limpiar($texto);
+        if (($response->stopReason ?? null) === 'max_tokens') {
+            Log::warning('ProductDescriptionDrafter: respuesta cortada por max_tokens', ['in' => $in, 'out' => $out]);
+            return ['ok' => false, 'error' => 'El borrador salió incompleto. Pulsa de nuevo para intentarlo otra vez.'];
+        }
         if (mb_strlen($texto) < 40) {
             return ['ok' => false, 'error' => 'El borrador salió vacío. Agrega categoría o atributos y vuelve a intentarlo.'];
         }
