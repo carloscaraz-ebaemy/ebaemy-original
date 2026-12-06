@@ -736,6 +736,7 @@
                         ]"
                         @mouseenter="asomarPaquete(row, $event)"
                         @mouseleave="ocultarPaquete"
+                        @click="tocarTarjeta(row, $event)"
                     >
                         <td class="text-center">
                             <input
@@ -3683,6 +3684,67 @@
    solo gasta linea. */
 /* Tarjetas hasta 991px: en una tableta vertical (768) el menú lateral deja
    ~480px y la tabla de escritorio se cortaba. */
+/* ═══ Pedidos en el celular — ajustes del 2026-12-06 ═══════════════════ */
+@media (max-width: 991px) {
+    /* 1. La columna del pedido NO se aplasta: con `1fr` a secas el importe y
+          su chip («S/ 3599.90 Pago pendiente») se quedaban con el ancho y la
+          fecha salía letra por letra. El importe va en columna, a la derecha. */
+    body .orders table tbody tr {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "chk pedido cobro"
+            "chk cli    cobro"
+            "est est    act"
+            "shp shp    shp"
+            "doc doc    doc";
+        cursor: pointer;
+    }
+    .orders td[data-label="Pedido"] .ord-o-top,
+    .orders td[data-label="Pedido"] .ord-o-fecha { white-space: nowrap; }
+    body .orders td[data-label="Cobro"] {
+        display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+        max-width: 42vw;
+    }
+    .orders td[data-label="Cobro"] .ord-p-total { white-space: nowrap; }
+    .orders td[data-label="Cobro"] .ord-p-chip { white-space: nowrap; font-size: 10.5px; }
+    .orders .ord-o-cli { white-space: normal; overflow-wrap: anywhere; }
+
+    /* 2. «⋮» en la fila del estado, compacto: ya no gasta un renglón solo. */
+    body .orders td[data-label="Acciones"] { margin-top: 8px; align-self: start; }
+    .orders td[data-label="Acciones"] .ord-actions-btn { width: 36px; height: 32px; padding: 0; }
+
+    /* 3. Indicadores en UNA fila compacta: la lista empieza antes. */
+    body .orders .ord-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+    .orders .ord-kpis .ord-kpi { padding: 8px 8px; min-height: 0; }
+    .orders .ord-kpis .ord-kpi-label { font-size: 10.5px; line-height: 1.2; white-space: normal; }
+    .orders .ord-kpis .ord-kpi-val { font-size: 17px; }
+    body .orders .ord-kpis .ord-new-group { grid-column: 1 / -1; }
+
+    /* 6. Los estados («Todos», «Nuevos», «Por preparar»…): uno de ellos se
+          partía en dos líneas y la fila entera se estiraba a 68 px. */
+    body .orders .ord-chips { align-items: center; }
+    body .orders .ord-chip { white-space: nowrap; align-self: center; }
+}
+
+/* 4. El menú «⋮» en el celular es una hoja desde abajo: abierto hacia arriba
+      se cortaba y «Ver / editar pedido», la opción más usada, quedaba fuera. */
+@media (max-width: 767px) {
+    .el-dropdown-menu.ord-menu {
+        position: fixed !important;
+        left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important;
+        max-height: 78vh; overflow-y: auto;
+        margin: 0 !important; border-radius: 16px 16px 0 0;
+        padding: 8px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+        box-shadow: 0 -10px 30px rgba(15, 23, 42, .25);
+    }
+    .el-dropdown-menu.ord-menu .popper__arrow { display: none !important; }
+    .el-dropdown-menu.ord-menu .el-dropdown-menu__item { line-height: 1.35; padding: 10px 18px; }
+
+    /* 5. El botón de WhatsApp de soporte no tapa las acciones de la tarjeta. */
+    .support-container.support-whatsapp,
+    .support-whatsapp-float, .whatsapp-float { transform: scale(.82); transform-origin: bottom left; }
+}
+
 @media (max-width: 991px) {
     /* ── Movil: caben trece chips, dos barras de filtros, el semaforo y los
        indicadores ANTES del primer pedido. En una pantalla de 640px eso son
@@ -4385,6 +4447,14 @@ export default {
     },
     mounted() {
         this.cargarVentasMes();
+        // Llegada desde un aviso (Tienda virtual: «pedidos sin atender»):
+        // ?chip=por_confirmar abre la lista ya filtrada.
+        try {
+            const chip = new URLSearchParams(window.location.search).get("chip");
+            if (chip && this.orderChips.some(c => c.key === chip)) {
+                this.$nextTick(() => this.applyMpFilter(chip));
+            }
+        } catch (e) {}
         // Entrar a Pedidos es casi siempre para buscar uno: el cursor ya en
         // la búsqueda. Solo con ratón: en el celular abriría el teclado y
         // taparía media pantalla cada vez que se entra.
@@ -5237,6 +5307,19 @@ export default {
         verPedido(row) {
             this.drawerRow = row;
             this.showDrawer = true;
+        },
+        /**
+         * Celular / tableta (≤ 991 px, donde la fila es una tarjeta): tocar
+         * la tarjeta abre el pedido, como en cualquier app. Antes había que
+         * abrir «⋮» y elegir «Ver / editar», que además quedaba cortada
+         * arriba. No se dispara si el toque cae en algo que ya hace otra
+         * cosa (casilla, botones, enlaces, menús, desplegables).
+         */
+        tocarTarjeta(row, ev) {
+            if (!window.matchMedia || !window.matchMedia('(max-width: 991px)').matches) return;
+            const t = ev && ev.target;
+            if (t && t.closest && t.closest('input, button, a, select, textarea, label, .el-dropdown, .el-select, .el-popover, .el-tag, [role="button"]')) return;
+            this.verPedido(row);
         },
 
         /**

@@ -187,6 +187,34 @@
              El marketplace filtra los listings sin ninguna imagen (ni del
              producto ni de sus variantes) porque la card sale vacia y no
              vende. Aqui el seller se entera y puede arreglarlo de un clic. -->
+        <!-- Pedidos en línea sin atender («Por confirmar»). Es lo más urgente
+             de la pantalla: va antes que cualquier otro aviso. -->
+        <div v-if="pendingOrders.count > 0" class="mp-orders-card">
+            <div class="mp-orders-head">
+                <span class="mp-orders-icon">🛎️</span>
+                <span class="mp-orders-text">
+                    <strong>{{ pendingOrders.count }}</strong>
+                    {{ pendingOrders.count === 1 ? 'pedido sin atender' : 'pedidos sin atender' }}
+                    <template v-if="pendingOrders.oldest_days >= 1">
+                        · el más antiguo lleva <strong>{{ pendingOrders.oldest_days }}</strong>
+                        {{ pendingOrders.oldest_days === 1 ? 'día' : 'días' }} esperando
+                    </template>
+                </span>
+                <a href="/orders?chip=por_confirmar" class="mp-orders-cta">Atender pedidos →</a>
+            </div>
+            <div class="mp-orders-list">
+                <a v-for="o in pendingOrders.orders" :key="o.id" href="/orders?chip=por_confirmar" class="mp-orders-chip"
+                   :title="o.channel + ' · hace ' + o.days + (o.days === 1 ? ' día' : ' días')">
+                    {{ o.customer }} <small>S/ {{ o.total.toFixed(2) }} · {{ o.days === 0 ? 'hoy' : (o.days === 1 ? 'ayer' : 'hace ' + o.days + ' días') }}</small>
+                </a>
+                <span v-if="pendingOrders.count > pendingOrders.orders.length" class="mp-orders-more">
+                    y {{ pendingOrders.count - pendingOrders.orders.length }} más…
+                </span>
+            </div>
+            <div class="mp-orders-hint">
+                Confirma el pedido o anúlalo si no tienes stock: el comprador está esperando tu respuesta y el stock sigue reservado.
+            </div>
+        </div>
         <div v-if="mpStats.no_image > 0" class="mp-noimg-card">
             <div class="mp-noimg-head">
                 <span class="mp-noimg-icon">⚠️</span>
@@ -648,6 +676,19 @@
 }
 
 /* ── Alerta productos sin imagen (ocultos en marketplace) ───────────── */
+/* ── Pedidos sin atender ── */
+.mp-orders-card { background:#fff1f2; border:1px solid #fecdd3; border-left:4px solid #e11d48; border-radius:10px; padding:10px 14px; margin:0 0 10px; }
+.mp-orders-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:#881337; line-height:1.4; }
+.mp-orders-icon { flex:0 0 auto; }
+.mp-orders-text { flex:1; min-width:200px; }
+.mp-orders-cta { font-size:12.5px; font-weight:600; color:#fff; background:#e11d48; border-radius:6px; padding:5px 11px; text-decoration:none; white-space:nowrap; }
+.mp-orders-cta:hover { background:#be123c; color:#fff; text-decoration:none; }
+.mp-orders-list { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.mp-orders-chip { background:#fff; border:1px solid #fda4af; color:#9f1239; border-radius:999px; padding:2px 10px; font-size:11.5px; text-decoration:none; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mp-orders-chip:hover { background:#ffe4e6; text-decoration:none; }
+.mp-orders-chip small { color:#be123c; }
+.mp-orders-more { font-size:11.5px; color:#9f1239; align-self:center; }
+.mp-orders-hint { margin-top:7px; font-size:11.5px; color:#9f1239; }
 .mp-noimg-card {
     background:#fffbeb;
     border:1px solid #fde68a;
@@ -798,6 +839,7 @@ export default {
             ecommerce: true,
             sortField: localStorage.getItem('itemSortField') || 'id',
             sortDirection: localStorage.getItem('itemSortDirection') || 'desc',
+            pendingOrders: { count: 0, oldest_days: 0, orders: [] },
             mpStats: { published: 0, views: 0, clicks: 0, leads_total: 0, leads_30d: 0, top: [], has_saga: false, no_image: 0, no_image_items: [], no_description: 0 },
             publishingAll: false,
             // id de la fila cuyo switch de Saga está procesando (spinner en el switch)
@@ -815,6 +857,7 @@ export default {
     created() {
         this.loadMarketplaceStats();
         this.loadItemsCount();
+        this.loadPendingOrders();
     },
     mounted() {
         // Viene de «Completar productos» (botón «Subir foto»): abrir la ficha.
@@ -1270,6 +1313,11 @@ export default {
                 description: 'Con menos de 120 caracteres Google casi nunca lo muestra. Toca para escribirla o pedir un borrador.',
                 mp_category: 'Sin categoría del marketplace no sale en su categoría ni en el buscador. Toca para elegirla.',
             }[f] || ''
+        },
+        loadPendingOrders() {
+            this.$http.get('/items/pending-orders')
+                .then(res => { if (res.data && typeof res.data.count === 'number') this.pendingOrders = res.data })
+                .catch(() => {})
         },
         clickCreate(recordId = null) {
             this.recordId = recordId;

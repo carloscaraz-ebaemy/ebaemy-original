@@ -2381,6 +2381,43 @@ class ItemController extends Controller
     }
 
     /**
+     * Pedidos en línea sin atender: estado «Por confirmar» (1) de los canales
+     * tienda virtual y marketplace. La auditoría del 2026-12-05 encontró 10
+     * pedidos del marketplace esperando entre 39 y 227 días sin que nadie se
+     * enterara: el aviso vive en Tienda virtual, que es donde la tienda entra.
+     */
+    public function pendingOrders()
+    {
+        try {
+            $q = \App\Models\Tenant\Order::query()
+                ->where('status_order_id', 1)
+                ->whereHas('channel', fn ($c) => $c->whereIn('type', ['ecommerce', 'marketplace']));
+
+            $total = (clone $q)->count();
+            if ($total === 0) {
+                return ['count' => 0, 'oldest_days' => 0, 'orders' => []];
+            }
+
+            $rows = $q->with('channel:id,type,name')->orderBy('created_at')->limit(5)
+                ->get(['id', 'external_id', 'customer', 'total', 'created_at', 'channel_id']);
+
+            return [
+                'count'       => $total,
+                'oldest_days' => (int) now()->diffInDays($rows->first()->created_at),
+                'orders'      => $rows->map(fn ($o) => [
+                    'id'       => $o->id,
+                    'customer' => \Illuminate\Support\Str::limit((string) ($o->customer['apellidos_y_nombres_o_razon_social'] ?? 'Cliente'), 28),
+                    'total'    => (float) $o->total,
+                    'days'     => (int) now()->diffInDays($o->created_at),
+                    'channel'  => optional($o->channel)->type === 'marketplace' ? 'Marketplace' : 'Tienda',
+                ])->values(),
+            ];
+        } catch (\Throwable $e) {
+            return ['count' => 0, 'oldest_days' => 0, 'orders' => []];
+        }
+    }
+
+    /**
      * Borrador de «Descripción del producto» con Claude. Recibe lo que hay en
      * el formulario (aún sin guardar) y devuelve texto para que el vendedor lo
      * acepte o lo descarte. No escribe en la BD.
