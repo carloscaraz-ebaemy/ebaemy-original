@@ -363,6 +363,15 @@ class ItemController extends Controller
                     $records->whereIn('id', $ids ?: [-1]); // [-1] = ninguno (lista vacía)
                     break;
 
+                // Publicado (tienda o marketplace) pero sin texto para el comprador.
+                case 'no_description':
+                    $records->where(function ($q) {
+                                $q->where('apply_store', 1)
+                                  ->orWhere(fn ($m) => $m->where('marketplace_publishable', 1)->where('mp_status', 'active'));
+                            })
+                            ->whereRaw($this->sinDescripcionSql());
+                    break;
+
                 // Inventario (columna stock, la misma "Stock General" que se lista).
                 case 'no_stock':
                     $records->where('stock', '<=', 0);
@@ -2352,7 +2361,75 @@ class ItemController extends Controller
             'paused_mp'      => (int) ($row->paused_mp ?? 0),
             'rejected_mp'    => (int) ($row->rejected_mp ?? 0),
             'unpublished'    => (int) ($row->unpublished ?? 0),
+            'no_description' => (int) ($row->no_description ?? 0),
         ], $this->sagaStatusCounts());
+    }
+
+    /**
+     * Condición SQL «el comprador no tiene texto que leer». Mismo criterio que
+     * MarketplaceListingSyncService: manda `mp_notes`; si falta, `name` vale
+     * como descripción solo cuando no repite el nombre del producto. Menos de
+     * 120 caracteres (contando etiquetas HTML) es «sin descripción»: Google
+     * deja esas fichas en «rastreada, sin indexar» (Search Console 2026-11-29).
+     */
+    protected function sinDescripcionSql(): string
+    {
+        return "CHAR_LENGTH(COALESCE(
+                    NULLIF(TRIM(mp_notes), ''),
+                    CASE WHEN LOWER(TRIM(COALESCE(name,''))) = LOWER(TRIM(COALESCE(description,''))) THEN '' ELSE COALESCE(name,'') END
+                )) < 120";
+    }
+
+    /**
+     * Borrador de «Descripción del producto» con Claude. Recibe lo que hay en
+     * el formulario (aún sin guardar) y devuelve texto para que el vendedor lo
+     * acepte o lo descarte. No escribe en la BD.
+     */
+    public function describeDraft(Request $request)
+    {
+        $data = $request->validate([
+            'title'                   => 'required|string|min:3|max:250',
+            'short_text'              => 'nullable|string|max:1000',
+            'current_text'            => 'nullable|string|max:3000',
+            'model'                   => 'nullable|string|max:120',
+            'category_id'             => 'nullable|integer',
+            'brand_id'                => 'nullable|integer',
+            'marketplace_category_id' => 'nullable|integer',
+            'attributes'              => 'nullable|array|max:20',
+            'attributes.*'            => 'nullable|string|max:200',
+            'variants'                => 'nullable|array|max:40',
+            'variants.*'              => 'nullable|string|max:120',
+            'fresh'                   => 'nullable|boolean',
+        ]);
+
+        $categoria = $data['category_id'] ? optional(Category::find($data['category_id']))->name : null;
+        $marca     = $data['brand_id'] ? optional(Brand::find($data['brand_id']))->name : null;
+        $mpCat     = null;
+        if (!empty($data['marketplace_category_id'])) {
+            $mpCat = \App\Models\System\MarketplaceCategory::query()
+                ->whereKey($data['marketplace_category_id'])
+                ->value('full_slug');
+            $mpCat = $mpCat ? str_replace(['/', '-'], [' › ', ' '], $mpCat) : null;
+        }
+        $empresa = optional(Company::active())->trade_name ?: optional(Company::active())->name;
+
+        $tenantKey = (string) (optional(app(\Hyn\Tenancy\Environment::class)->tenant())->uuid ?: request()->getHost());
+
+        $resultado = app(\App\Services\Marketplace\ProductDescriptionDrafter::class)->redactar([
+            'title'                => $data['title'],
+            'short_text'           => $data['short_text'] ?? null,
+            'current_text'         => isset($data['current_text']) ? trim(strip_tags($data['current_text'])) : null,
+            'model'                => $data['model'] ?? null,
+            'category'             => $categoria,
+            'brand'                => $marca,
+            'marketplace_category' => $mpCat,
+            'attributes'           => array_values(array_filter($data['attributes'] ?? [])),
+            'variants'             => array_values(array_filter($data['variants'] ?? [])),
+            'store'                => $empresa,
+            'fresh'                => (bool) ($data['fresh'] ?? false),
+        ], $tenantKey);
+
+        return response()->json($resultado, $resultado['ok'] ? 200 : 422);
     }
 
     /**

@@ -125,6 +125,10 @@ return [
         'price_in'          => (float) env('MARKETPLACE_ASSISTANT_PRICE_IN', 0.10),
         'price_out'         => (float) env('MARKETPLACE_ASSISTANT_PRICE_OUT', 0.50),
         'price_cache'       => (float) env('MARKETPLACE_ASSISTANT_PRICE_CACHE', 0.01),
+        // Borrador de «Descripción del producto» en el panel de la tienda
+        // (ProductDescriptionDrafter). Usa la misma clave y el mismo tope
+        // diario; se apaga con MARKETPLACE_DESCRIPTION_DRAFTS=false.
+        'drafts_enabled'    => (bool) env('MARKETPLACE_DESCRIPTION_DRAFTS', true),
     ],
 
     // Miniatura de los Reels pegados como «video del producto». Instagram

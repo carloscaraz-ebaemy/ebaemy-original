@@ -719,6 +719,8 @@
                                                       :editors="editors"
                                                       type="classic"></vue-ckeditor>
                                     </div>
+                                    <descripcion-asistida :form="form"
+                                                          @usar="html => form.mp_notes = html"></descripcion-asistida>
                                     <div style="font-size:11px;color:#9ca3af;margin-top:4px">
                                         Es el MISMO campo que edita Tienda Virtual → Productos: lo que
                                         escribas aquí se ve allá y en la ficha del producto.
@@ -1614,6 +1616,7 @@ import ClassicEditor from '@ckeditor/ckeditor5-build-classic';
 import VueCkeditor from 'vue-ckeditor5';
 import { imageCompressor } from '../../../mixins/imageCompressor';
 import QuitarFondo from './partials/QuitarFondo.vue';
+import DescripcionAsistida from './partials/DescripcionAsistida.vue';
 import ProductVideoSection from '../items_ecommerce/partials/ProductVideoSection.vue';
 
 
@@ -1630,6 +1633,7 @@ export default {
     ],
     components: {
         QuitarFondo,
+        DescripcionAsistida,
         LotsForm,
         ExtraInfo,
         VariantsTab,

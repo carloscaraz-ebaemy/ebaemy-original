@@ -498,6 +498,8 @@
                                             v-model="form.mp_notes"
                                             :editors="editors"
                                             type="classic"></vue-ckeditor>
+                                        <descripcion-asistida :form="form"
+                                                              @usar="html => form.mp_notes = html"></descripcion-asistida>
                                         <small v-if="errors.mp_notes"
                                                class="form-control-feedback"
                                                v-text="errors.mp_notes[0]"></small>
@@ -2112,12 +2114,14 @@ import ClassicEditor from '@ckeditor/ckeditor5-build-classic';
 import VueCkeditor from 'vue-ckeditor5';
 import { imageCompressor } from '../../../mixins/imageCompressor';
 import QuitarFondo from '../items/partials/QuitarFondo.vue';
+import DescripcionAsistida from '../items/partials/DescripcionAsistida.vue';
 import ProductVideoSection from './partials/ProductVideoSection.vue';
 
 export default {
     mixins: [imageCompressor],
     props: ['showDialog', 'recordId', 'external', 'fromRestaurant'],
     components: {
+        DescripcionAsistida,
         QuitarFondo,
         ProductVideoSection,
         FormImages,

@@ -157,6 +157,7 @@
                                     <el-option label="⏸️ Pausado MP" value="paused_mp"></el-option>
                                     <el-option label="❌ Rechazado MP" value="rejected_mp"></el-option>
                                     <el-option label="Sin publicar" value="unpublished"></el-option>
+                                    <el-option label="✍️ Sin descripción" value="no_description"></el-option>
                                 </el-option-group>
                                 <el-option-group label="Saga Falabella">
                                     <el-option label="🟢 En Saga" value="in_saga"></el-option>
@@ -485,6 +486,7 @@ export default {
                     { value: 'paused_mp', label: 'Marketplace: pausado', color: '#94a3b8' },
                     { value: 'rejected_mp', label: 'Marketplace: rechazado', color: '#ef4444' },
                     { value: 'unpublished', label: 'Sin publicar', color: '#cbd5e1' },
+                    { value: 'no_description', label: 'Sin descripción', color: '#f59e0b' },
                 ] },
                 { label: 'Saga Falabella', options: [
                     { value: 'in_saga', label: 'En Saga', color: '#10b981' },
@@ -543,7 +545,7 @@ export default {
         }
 
         if (this.showChannelFilter) {
-            const allowed = ['all', 'in_store', 'in_marketplace', 'pending_mp', 'paused_mp', 'rejected_mp', 'unpublished', 'in_saga', 'saga_pending', 'saga_error', 'with_stock', 'no_stock', 'on_offer'];
+            const allowed = ['all', 'in_store', 'in_marketplace', 'pending_mp', 'paused_mp', 'rejected_mp', 'unpublished', 'in_saga', 'saga_pending', 'saga_error', 'with_stock', 'no_stock', 'on_offer', 'no_description'];
             // Prioridad 1: querystring ?channel=X (deep-link desde dashboard / email / etc.)
             try {
                 const qs = new URLSearchParams(window.location.search);

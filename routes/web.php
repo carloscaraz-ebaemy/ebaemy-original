@@ -985,6 +985,8 @@ if ($hostname) {
             // Aviso del Inicio: «publica tus productos en el marketplace»
             Route::get('items/marketplace-invite', 'Tenant\ItemController@marketplaceInvite');
             Route::get('items/channel-stats',        'Tenant\ItemController@channelStats');
+            // Borrador de descripción redactado por Claude (no guarda nada).
+            Route::post('items/describe-draft',      'Tenant\ItemController@describeDraft')->middleware('throttle:30,1,items-describe');
 
             // Shipping zones (configuración del tenant)
             Route::get('shipping-zones',              'Tenant\ShippingZoneController@index');
