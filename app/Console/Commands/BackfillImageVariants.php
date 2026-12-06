@@ -78,7 +78,7 @@ class BackfillImageVariants extends Command
             $disk = ImageProcessingService::disk();
             $baseDir = ImageProcessingService::BASE_DIR;
 
-            $variants = ['marketplace' => '_mp', 'mobile' => '_mobile', 'detail' => '_detail'];
+            $variants = ['marketplace' => '_mp', 'mobile' => '_mobile', 'detail' => '_detail', 'card' => '_card'];
 
             // Fotos de galería: la ficha pinta su miniatura de 56-72 px y, sin
             // _small, bajaba el original (~450 KB cada una). 2026-12-05.
