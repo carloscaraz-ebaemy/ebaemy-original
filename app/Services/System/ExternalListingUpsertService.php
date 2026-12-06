@@ -102,7 +102,12 @@ class ExternalListingUpsertService
             ->value('category_name');
 
         $listing = DB::connection('system')->transaction(function () use ($seller, $remoteItemId, $data, $payload) {
-            $listing = MarketplaceListing::updateOrCreate(
+            // Mismo upsert que el sync de tiendas: `synced_at` se escribe aparte
+            // y los JSON se comparan por contenido, así `updated_at` (el
+            // <lastmod> del sitemap) solo se mueve con un cambio real. Con
+            // updateOrCreate el push horario de PRO 9 renovaba la fecha de
+            // todas sus fichas cada hora (auditoría 2026-12-05).
+            $listing = MarketplaceListingSyncService::upsertListing(
                 ['hostname_id' => $seller->hostname_id, 'remote_item_id' => $remoteItemId],
                 $data
             );

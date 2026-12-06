@@ -804,6 +804,13 @@ class MarketplaceAdminController extends Controller
         }
 
         $listing->save();
+        // La portada se arma con caché: que el destacado se vea ya.
+        try { \App\Services\Marketplace\HomeShowcase::forget(); } catch (\Throwable $_) {}
+
+        if (!$request->expectsJson() && !$request->ajax()) {
+            return redirect()->back()->with('ok', $request->boolean('is_featured')
+                ? "«{$listing->title}» destacado en portada." : "«{$listing->title}» ya no está destacado.");
+        }
 
         return [
             'success'        => true,

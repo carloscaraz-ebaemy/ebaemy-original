@@ -91,14 +91,25 @@ class ProductFeedController extends Controller
             }
 
             $xml .= '    <g:availability>' . $feed->availability($row) . '</g:availability>' . "\n";
-            $xml .= '    <g:price>'        . $feed->formatPrice($row) . '</g:price>' . "\n";
+            // Con oferta vigente: g:price = tachado y g:sale_price = precio real
+            // (Google muestra el tachado; antes salía sin oferta).
+            if ($feed->hasSale($row)) {
+                $xml .= '    <g:price>'      . $feed->formatOriginalPrice($row) . '</g:price>' . "\n";
+                $xml .= '    <g:sale_price>' . $feed->formatPrice($row) . '</g:sale_price>' . "\n";
+            } else {
+                $xml .= '    <g:price>'      . $feed->formatPrice($row) . '</g:price>' . "\n";
+            }
             $xml .= '    <g:google_product_category>' . $esc($row['category']) . '</g:google_product_category>' . "\n";
             $xml .= '    <g:brand>'        . $esc($row['brand']) . '</g:brand>' . "\n";
             $xml .= '    <g:condition>new</g:condition>' . "\n";
-            $xml .= '    <g:identifier_exists>no</g:identifier_exists>' . "\n";
-
-            if ($row['sku']) {
-                $xml .= '    <g:mpn>' . $esc(mb_substr($row['sku'], 0, 70)) . '</g:mpn>' . "\n";
+            // identifier_exists=no significa «sin marca ni MPN»: con marca y
+            // SKU se declaran los dos y se omite; sin SKU, «no». Mandar los
+            // tres a la vez lo marcaba Merchant Center en cada item.
+            $mpn = $row['sku'] ? mb_substr($row['sku'], 0, 70) : null;
+            if ($mpn && $row['brand']) {
+                $xml .= '    <g:mpn>' . $esc($mpn) . '</g:mpn>' . "\n";
+            } else {
+                $xml .= '    <g:identifier_exists>no</g:identifier_exists>' . "\n";
             }
             if ($row['color']) {
                 $xml .= '    <g:color>' . $esc(mb_substr($row['color'], 0, 100)) . '</g:color>' . "\n";
@@ -145,11 +156,13 @@ class ProductFeedController extends Controller
 
             fputcsv($out, [
                 'id', 'item_group_id', 'title', 'description', 'availability', 'condition',
-                'price', 'link', 'image_link', 'additional_image_link', 'brand',
+                'price', 'sale_price', 'link', 'image_link', 'additional_image_link', 'brand',
                 'color', 'size', 'quantity_to_sell_on_facebook',
             ]);
 
             foreach ($rows as $row) {
+                // Con oferta: price = tachado, sale_price = precio real (Meta
+                // pinta el descuento). Sin oferta, sale_price vacío.
                 fputcsv($out, [
                     $row['id'],
                     $row['group_id'],
@@ -157,7 +170,8 @@ class ProductFeedController extends Controller
                     $feed->description($row, 500),
                     $feed->availability($row),
                     'new',
-                    $feed->formatPrice($row),
+                    $feed->hasSale($row) ? $feed->formatOriginalPrice($row) : $feed->formatPrice($row),
+                    $feed->hasSale($row) ? $feed->formatPrice($row) : '',
                     $row['link'],
                     $row['image_link'],
                     implode(',', $row['extra_images']),
@@ -246,8 +260,8 @@ class ProductFeedController extends Controller
         $callback = function () use ($feed, $rows) {
             $out = fopen('php://output', 'w');
 
-            // UTF-8 BOM
-            fputs($out, "\xEF\xBB\xBF");
+            // Sin BOM: TikTok a veces no reconoce la primera columna («id»)
+            // cuando el archivo empieza con los 3 bytes del BOM.
 
             // Columnas requeridas y recomendadas por TikTok Catalog
             fputcsv($out, [

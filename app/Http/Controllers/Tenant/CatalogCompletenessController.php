@@ -24,7 +24,7 @@ class CatalogCompletenessController extends Controller
 
     public function panel(Request $request)
     {
-        $falta = in_array($request->input('falta'), ['marca', 'foto', 'sku', 'todos'], true)
+        $falta = in_array($request->input('falta'), ['marca', 'foto', 'sku', 'descripcion', 'categoria', 'todos'], true)
             ? $request->input('falta')
             : 'algo';
         $q = trim((string) $request->input('q', ''));
@@ -35,12 +35,22 @@ class CatalogCompletenessController extends Controller
         $sinFoto  = fn ($w) => $w->whereNull('image')->orWhereIn('image', self::SIN_FOTO);
         $sinSku   = fn ($w) => $w->where('has_variants', 1)->whereHas('variants', fn ($v) => $v->where('is_active', 1)
             ->where(fn ($s) => $s->whereNull('sku')->orWhere('sku', '')));
+        // Descripción útil = al menos 20 caracteres distintos del título: Meta
+        // rechaza «descripción igual al título» y Google baja el CTR. En el
+        // marketplace iban 62 fichas con la descripción = título y 66 con
+        // menos de 20 caracteres (auditoría 2026-12-05).
+        $sinDesc  = fn ($w) => $w->whereRaw("CHAR_LENGTH(TRIM(COALESCE(NULLIF(mp_notes, ''), NULLIF(name, ''), ''))) < 20")
+            ->orWhereRaw("TRIM(COALESCE(NULLIF(mp_notes, ''), NULLIF(name, ''), '')) = TRIM(description)");
+        // Categoría oficial del marketplace: sin ella no hay google_product_category.
+        $sinCat   = fn ($w) => $w->where('marketplace_publishable', 1)->whereNull('marketplace_category_id');
 
         $items = $base()
             ->when($falta === 'marca', fn ($x) => $x->where($sinMarca))
             ->when($falta === 'foto', fn ($x) => $x->where($sinFoto))
             ->when($falta === 'sku', fn ($x) => $x->where($sinSku))
-            ->when($falta === 'algo', fn ($x) => $x->where(fn ($w) => $w->where($sinMarca)->orWhere($sinFoto)->orWhere($sinSku)))
+            ->when($falta === 'descripcion', fn ($x) => $x->where($sinDesc))
+            ->when($falta === 'categoria', fn ($x) => $x->where($sinCat))
+            ->when($falta === 'algo', fn ($x) => $x->where(fn ($w) => $w->where($sinMarca)->orWhere($sinFoto)->orWhere($sinSku)->orWhere($sinDesc)->orWhere($sinCat)))
             ->when($q !== '', fn ($x) => $x->where(fn ($w) => $w->where('description', 'like', "%{$q}%")
                 ->orWhere('internal_id', 'like', "%{$q}%")))
             ->with(['brand:id,name', 'variants' => fn ($v) => $v->where('is_active', 1)->orderBy('id')])
@@ -63,7 +73,9 @@ class CatalogCompletenessController extends Controller
                 'sin_marca'  => $base()->where($sinMarca)->count(),
                 'sin_foto'   => $base()->where($sinFoto)->count(),
                 'var_sin_sku'=> $variantesSinSku,
-                'incompletos'=> $base()->where(fn ($w) => $w->where($sinMarca)->orWhere($sinFoto)->orWhere($sinSku))->count(),
+                'sin_desc'   => $base()->where($sinDesc)->count(),
+                'sin_cat'    => $base()->where($sinCat)->count(),
+                'incompletos'=> $base()->where(fn ($w) => $w->where($sinMarca)->orWhere($sinFoto)->orWhere($sinSku)->orWhere($sinDesc)->orWhere($sinCat))->count(),
             ],
             'sinFoto'  => self::SIN_FOTO,
         ]);

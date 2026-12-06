@@ -25,7 +25,10 @@ class MetaFeedService
     public function __construct(MarketplaceChannel $channel)
     {
         $this->channel = $channel;
-        $this->baseUrl = $channel->getCredential('store_url', url('/ecommerce'));
+        // La URL de la TIENDA, no la del dominio central: el cron corre en
+        // ebaemy.com y `url('/ecommerce')` daba enlaces que respondían 500
+        // (auditoría 2026-12-05: 14 filas, todas rotas).
+        $this->baseUrl = rtrim($channel->getCredential('store_url', '') ?: $this->storefrontUrl(), '/');
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -82,8 +85,8 @@ class MetaFeedService
             'processed' => $mapped,
             'message'   => "{$mapped} productos sincronizados y feeds regenerados.",
             'feeds'     => [
-                'xml' => asset('storage/feeds/meta-catalog.xml'),
-                'csv' => asset('storage/feeds/meta-catalog.csv'),
+                'xml' => asset('storage/' . $this->feedPath('xml')),
+                'csv' => asset('storage/' . $this->feedPath('csv')),
             ],
         ];
     }
@@ -136,7 +139,9 @@ class MetaFeedService
         $xml .= "</feed>\n";
 
         // Guardar en storage público
-        $path = 'feeds/meta-catalog.xml';
+        // Un archivo POR TIENDA: antes todas escribían el mismo nombre en el
+        // storage del sistema y se pisaban.
+        $path = $this->feedPath('xml');
         Storage::disk('public')->put($path, $xml);
 
         // Log
@@ -187,7 +192,9 @@ class MetaFeedService
         if ($variant) {
             $link .= '?variant=' . $variant->id;
         }
-        $brand = $item->brand->name ?: 'Sin marca';
+        // Meta exige marca: sin marca propia va el nombre de la tienda, igual
+        // que en el feed del marketplace.
+        $brand = $item->brand->name ?: ($this->storeName() ?: 'Sin marca');
         $category = $item->category->name ?: 'General';
         [$color, $size] = $this->variantColorSize($variant);
 
@@ -293,7 +300,7 @@ class MetaFeedService
         }
 
         $csv = $header . $rows;
-        Storage::disk('public')->put('feeds/meta-catalog.csv', $csv);
+        Storage::disk('public')->put($this->feedPath('csv'), $csv);
         return $csv;
     }
 
@@ -332,5 +339,35 @@ class MetaFeedService
              . '"' . str_replace('"', '""', (string) $color) . '",'
              . '"' . str_replace('"', '""', (string) $size) . '",'
              . $stock . "\n";
+    }
+
+    /** https://{tienda}.ebaemy.com/ecommerce, resuelto desde el tenant activo. */
+    protected function storefrontUrl(): string
+    {
+        try {
+            $website = app(\Hyn\Tenancy\Environment::class)->tenant();
+            $fqdn = $website ? optional($website->hostnames()->orderBy('id')->first())->fqdn : null;
+            if ($fqdn) {
+                return 'https://' . $fqdn . '/ecommerce';
+            }
+        } catch (\Throwable $_) {}
+        return url('/ecommerce');
+    }
+
+    protected function storeName(): ?string
+    {
+        try {
+            return trim((string) optional(\App\Models\Tenant\Company::first())->trade_name) ?: null;
+        } catch (\Throwable $_) {
+            return null;
+        }
+    }
+
+    /** feeds/meta-catalog-{tienda}.{ext}: un archivo por tienda. */
+    protected function feedPath(string $ext): string
+    {
+        $host = parse_url($this->baseUrl, PHP_URL_HOST) ?: 'tienda';
+        $slug = preg_replace('/[^a-z0-9]+/', '-', strtolower(explode('.', $host)[0] ?: $host));
+        return 'feeds/meta-catalog-' . trim($slug, '-') . '.' . $ext;
     }
 }

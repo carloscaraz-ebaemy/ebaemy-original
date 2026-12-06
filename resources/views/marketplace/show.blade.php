@@ -85,9 +85,44 @@
         ->unique()->take(10)->values()->all();
     if (count($ldImages) > 1) $product['image'] = $ldImages;
 
-    // Oferta con fecha de fin: hasta cuando vale el precio rebajado.
+    // Oferta con fecha de fin: hasta cuando vale el precio rebajado. Sin
+    // oferta, un año: Google pide el campo para la ficha de producto.
     if ($listing->is_on_offer && $listing->offer_ends_at && $listing->offer_ends_at->isFuture()) {
         $product['offers']['priceValidUntil'] = $listing->offer_ends_at->toDateString();
+    } else {
+        $product['offers']['priceValidUntil'] = now()->addYear()->toDateString();
+    }
+
+    // Marca y SKU, los mismos que emite el feed (ProductFeedFormatter): Search
+    // Console avisaba «falta brand» en todas las fichas (2026-12-05).
+    $ldBrand = \App\Services\Marketplace\ProductFeedFormatter::brand($listing->brand_name, $listing->seller_display);
+    if ($ldBrand) {
+        $product['brand'] = ['@type' => 'Brand', 'name' => $ldBrand];
+    }
+    if ($listing->internal_id) {
+        $product['sku'] = mb_substr(trim((string) $listing->internal_id), 0, 70);
+    }
+
+    // Envío: el mismo costo país que el feed (el mayor de las dos zonas) y los
+    // días de despacho de la política de la tienda. Sin costo cierto, nada.
+    $ldShip = is_array($listing->shipping ?? null) ? $listing->shipping : null;
+    $ldShipPrice = \App\Services\Marketplace\ProductFeedFormatter::countryShippingPrice($ldShip);
+    if ($ldShipPrice !== null) {
+        $ldShipping = [
+            '@type'        => 'OfferShippingDetails',
+            'shippingRate' => ['@type' => 'MonetaryAmount', 'value' => number_format($ldShipPrice, 2, '.', ''), 'currency' => 'PEN'],
+            'shippingDestination' => ['@type' => 'DefinedRegion', 'addressCountry' => 'PE'],
+        ];
+        $ldHandling = $ldShip['province']['handling'] ?? ($ldShip['lima']['handling'] ?? null);
+        if ($ldHandling !== null) {
+            $h = max(0, (int) $ldHandling);
+            $ldShipping['deliveryTime'] = [
+                '@type'        => 'ShippingDeliveryTime',
+                'handlingTime' => ['@type' => 'QuantitativeValue', 'minValue' => $h, 'maxValue' => $h, 'unitCode' => 'DAY'],
+                'transitTime'  => ['@type' => 'QuantitativeValue', 'minValue' => 1, 'maxValue' => 5, 'unitCode' => 'DAY'],
+            ];
+        }
+        $product['offers']['shippingDetails'] = $ldShipping;
     }
 
     // Variantes con precios distintos: un solo `price` (el minimo) no
@@ -173,8 +208,14 @@
     // Medicion de publicidad. El content_id lo construye AdsTracking y es el
     // mismo <g:id> que emite el feed (mp_{listing_id}): si no coincide, Meta y
     // TikTok reportan 0 % de coincidencia de catalogo.
+    // Ficha abierta con ?variant=: el feed anuncia esa variante como
+    // mp_{id}_v{vid}; sin pasarla, Meta/TikTok no emparejaban el evento.
+    $adsVariantId = (int) request()->query('variant', 0);
+    if (!$adsVariantId || !isset($variants) || !$variants->contains('id', $adsVariantId)) {
+        $adsVariantId = null;
+    }
     $adsItem = [[
-        'content_id'   => \App\Services\Marketplace\AdsTracking::catalogId($listing->id),
+        'content_id'   => \App\Services\Marketplace\AdsTracking::catalogId($listing->id, $adsVariantId),
         'content_name' => $listing->title,
         'quantity'     => 1,
         'price'        => round((float) $listing->display_price, 2),

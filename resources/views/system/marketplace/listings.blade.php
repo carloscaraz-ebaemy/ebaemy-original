@@ -117,8 +117,22 @@
                                             <button class="dropdown-item text-danger" @if($l->status==='rejected') disabled @endif>✖ Rechazar</button>
                                         </form>
                                     </li>
-                                    @if($l->client_id)
                                     <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        {{-- Destacar: sube el listing en portada y relevancia
+                                             (featured_score). El endpoint existía y ninguna
+                                             pantalla lo llamaba (auditoría 2026-12-05). --}}
+                                        <form method="POST" action="{{ route('system.marketplace.listings.featured', $l->id) }}"
+                                              @unless($l->is_featured) onsubmit="var d = prompt('¿Por cuántos días destacarlo? (vacío = sin fecha)', '14'); if (d === null) return false; this.querySelector('[name=duration_days]').value = d;" @endunless>
+                                            @csrf
+                                            <input type="hidden" name="is_featured" value="{{ $l->is_featured ? 0 : 1 }}">
+                                            <input type="hidden" name="duration_days" value="">
+                                            <button class="dropdown-item {{ $l->is_featured ? 'text-muted' : 'text-warning' }}">
+                                                {{ $l->is_featured ? '☆ Quitar destacado' : '★ Destacar en portada' }}
+                                            </button>
+                                        </form>
+                                    </li>
+                                    @if($l->client_id)
                                     <li>
                                         <form method="POST" action="{{ route('system.marketplace.tenant.verify', $l->client_id) }}"
                                               onsubmit="var n = prompt('Nota interna (opcional):') || ''; this.querySelector('[name=note]').value = n;">

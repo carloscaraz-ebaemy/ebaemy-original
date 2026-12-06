@@ -131,6 +131,16 @@ class Handler extends ExceptionHandler
         }
 
 
+        // /ecommerce/* en el dominio central (ebaemy.com) no tiene tienda que
+        // resolver: cualquier error ahí (la conexion `tenant` no existe) es
+        // en realidad «esta URL no es de aqui». Daba 500 con enlaces viejos del
+        // feed CSV y Search Console lo contaba como error de servidor.
+        if ($request->is('ecommerce*') && !$request->expectsJson() && !$request->ajax() && $this->sinTenantResuelto()) {
+            try {
+                return response(view('marketplace.errors.404'), 404);
+            } catch (\Throwable $e) {}
+        }
+
         // ModelNotFoundException (findOrFail) debe tratarse como 404, no 500
         if ($exception instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
             if ($this->debeRenderizar404DeTienda($request)) {
@@ -323,6 +333,15 @@ class Handler extends ExceptionHandler
      * en vez del JSON crudo. Solo bajo /marketplace y sin tenant resuelto (en
      * el dominio de una tienda /marketplace redirige a su escaparate).
      */
+    private function sinTenantResuelto(): bool
+    {
+        try {
+            return !app(\Hyn\Tenancy\Contracts\CurrentHostname::class);
+        } catch (\Throwable $e) {
+            return true;
+        }
+    }
+
     private function debeRenderizar404DelMarketplace($request): bool
     {
         if ($request->expectsJson() || $request->ajax() || !$request->is('marketplace*') || $request->is('marketplace/api*')) {

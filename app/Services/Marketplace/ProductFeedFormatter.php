@@ -106,8 +106,16 @@ class ProductFeedFormatter
             return '';
         }
         $xml = '';
-        if (($s['lima']['mode'] ?? null) === 'free' && ($s['province']['mode'] ?? null) === 'free') {
-            $xml .= "    <g:shipping>\n      <g:country>PE</g:country>\n      <g:service>Envío gratis</g:service>\n      <g:price>0.00 PEN</g:price>\n    </g:shipping>\n";
+        // Google no admite regiones de Perú por item, así que se declara UN
+        // costo para todo el país: el MAYOR de las dos zonas. Decir de más está
+        // permitido (el comprador paga menos); decir de menos es infracción.
+        // Sin un costo cierto en alguna zona (p. ej. «se paga en destino») no
+        // se declara nada y el envío se configura en la cuenta de Merchant.
+        $price = self::countryShippingPrice($s);
+        if ($price !== null) {
+            $xml .= "    <g:shipping>\n      <g:country>PE</g:country>\n      <g:service>"
+                 . ($price <= 0 ? 'Envío gratis' : 'Envío a todo el Perú')
+                 . "</g:service>\n      <g:price>" . number_format($price, 2, '.', '') . " PEN</g:price>\n    </g:shipping>\n";
         }
         $handling = $s['province']['handling'] ?? null;
         if ($handling !== null) {
@@ -117,6 +125,33 @@ class ProductFeedFormatter
         }
 
         return $xml;
+    }
+
+    /**
+     * Costo de envío válido para todo el país según la política de la tienda
+     * (marketplace_listings.shipping): 0 si las dos zonas son gratis, el mayor
+     * de los dos costos si ambos son ciertos, null si alguna zona no tiene un
+     * costo fijo (destino, a coordinar, sin política). Lo usan el feed
+     * (g:shipping) y el JSON-LD (shippingDetails) para decir lo mismo.
+     */
+    public static function countryShippingPrice(?array $s): ?float
+    {
+        if (!$s) {
+            return null;
+        }
+        $zona = function (?array $z): ?float {
+            $mode = $z['mode'] ?? null;
+            if ($mode === 'free') return 0.0;
+            if ($mode === null || $mode === 'destination' || $mode === 'coordinate') return null;
+            $cost = $z['cost'] ?? null;
+            return is_numeric($cost) && (float) $cost >= 0 ? (float) $cost : null;
+        };
+        $lima = $zona($s['lima'] ?? null);
+        $prov = $zona($s['province'] ?? null);
+        if ($lima === null || $prov === null) {
+            return null;
+        }
+        return max($lima, $prov);
     }
 
     /**

@@ -76,6 +76,8 @@
         <a class="cp-stat {{ $falta === 'marca' ? 'is-on' : '' }}" href="{{ $url('marca') }}"><b>{{ $r['sin_marca'] }}</b><span>Sin marca</span></a>
         <a class="cp-stat {{ $falta === 'foto' ? 'is-on' : '' }}" href="{{ $url('foto') }}"><b>{{ $r['sin_foto'] }}</b><span>Sin foto</span></a>
         <a class="cp-stat {{ $falta === 'sku' ? 'is-on' : '' }}" href="{{ $url('sku') }}"><b>{{ $r['var_sin_sku'] }}</b><span>Variantes sin SKU</span></a>
+        <a class="cp-stat {{ $falta === 'descripcion' ? 'is-on' : '' }}" href="{{ $url('descripcion') }}" title="Menos de 20 caracteres o igual al nombre: Facebook la rechaza y Google la muestra menos"><b>{{ $r['sin_desc'] ?? 0 }}</b><span>Sin descripción útil</span></a>
+        <a class="cp-stat {{ $falta === 'categoria' ? 'is-on' : '' }}" href="{{ $url('categoria') }}" title="Publicado en ebaemy.com sin categoría oficial: Google no sabe dónde ubicarlo"><b>{{ $r['sin_cat'] ?? 0 }}</b><span>Sin categoría oficial</span></a>
     </div>
 
     <div class="cp-note">

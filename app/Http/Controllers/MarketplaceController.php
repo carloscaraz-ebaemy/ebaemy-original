@@ -2817,7 +2817,7 @@ class MarketplaceController extends Controller
         // contenido. Esas paginas llevan ademas `noindex`.
         $conProductos = [];
         $slugsConListings = MarketplaceCategory::query()
-            ->whereIn('id', MarketplaceListing::published()->whereNotNull('marketplace_category_id')
+            ->whereIn('id', MarketplaceListing::hasPublicPage()->whereNotNull('marketplace_category_id')
                 ->distinct()->pluck('marketplace_category_id'))
             ->pluck('full_slug');
         foreach ($slugsConListings as $slug) {
@@ -2985,6 +2985,16 @@ class MarketplaceController extends Controller
         // hasPublicPage y no published(): un agotado sigue en el feed como
         // «out of stock». Si desaparece, Merchant Center lo da de baja y al
         // reponerlo vuelve a pasar la revisión desde cero (2026-11-26).
+        $feedCacheKey = 'mp_feed_xml_v1_' . md5(strtolower((string) $request->query('tienda', '')) . '|' . (int) $request->query('categoria', 0));
+        if (($cached = Cache::get($feedCacheKey)) !== null) {
+            return response($cached, 200, [
+                'Content-Type'  => 'application/xml; charset=utf-8',
+                'Cache-Control' => 'public, max-age=3600',
+                'X-Robots-Tag'  => 'noindex',
+                'X-Cache'       => 'HIT',
+            ]);
+        }
+
         $query = MarketplaceListing::hasPublicPage();
         $title = 'ebaemy Marketplace';
 
@@ -3066,9 +3076,16 @@ class MarketplaceController extends Controller
         $xml .= '</channel>' . "\n";
         $xml .= '</rss>';
 
+        // 30 min de caché de servidor (el sync del catálogo corre cada 30 min):
+        // Meta y Google descargan el feed a la vez y antes cada descarga
+        // regeneraba 289 items en PHP. `X-Robots-Tag: noindex` como ya hacen
+        // los feeds de tienda: el rastreador lo lee pero no lo indexa.
+        Cache::put($feedCacheKey, $xml, 1800);
+
         return response($xml, 200, [
             'Content-Type'  => 'application/xml; charset=utf-8',
             'Cache-Control' => 'public, max-age=3600',
+            'X-Robots-Tag'  => 'noindex',
         ]);
     }
 
@@ -3146,8 +3163,19 @@ class MarketplaceController extends Controller
             }
         }
         $xml .= '    <g:condition>new</g:condition>' . "\n";
-        $xml .= '    <g:identifier_exists>no</g:identifier_exists>' . "\n";
+        // Misma regla que las variantes: con SKU (internal_id) y marca se
+        // declaran mpn+brand y se omite identifier_exists; si falta alguno,
+        // «no» y sin mpn. Mandar los tres a la vez era la contradicción que
+        // Merchant Center marcaba en 282 de 289 items (auditoría 2026-12-05).
+        $mpn = $l->internal_id ? mb_substr(trim((string) $l->internal_id), 0, 70) : null;
+        if (!($mpn && $brand)) {
+            $xml .= '    <g:identifier_exists>no</g:identifier_exists>' . "\n";
+            $mpn = null;
+        }
         $xml .= \App\Services\Marketplace\ProductFeedFormatter::shippingXml(is_array($l->shipping ?? null) ? $l->shipping : null);
+        if ($mpn) {
+            $xml .= '    <g:mpn>' . $esc($mpn) . "</g:mpn>\n";
+        }
         if ($brand) {
             $xml .= '    <g:brand>' . $esc($brand) . "</g:brand>\n";
         }

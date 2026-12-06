@@ -114,6 +114,7 @@ class ProductFeedRowBuilder
             'group_id'   => (string) $item->id,
             'title'      => (string) $item->description,
             'price'      => $price,
+            'original_price' => $this->parentOriginal($item, $price),
             'inventory'  => $stock,
             'image_link' => $this->itemImage($item),
             'link'       => $this->itemLink($item),
@@ -127,8 +128,11 @@ class ProductFeedRowBuilder
     {
         [$color, $size, $suffix] = $this->variantAttributes($variant);
 
-        // Precio: null en la variante significa "hereda del padre".
-        $price = (float) ($variant->sale_unit_price ?: $item->sale_unit_price);
+        // Precio y oferta: UNA regla para panel, tienda y marketplace
+        // (ItemVariant::offerFor). Antes el feed no sacaba la oferta y los
+        // anuncios salían sin precio tachado.
+        $oferta = $variant->offerFor($item);
+        $price  = (float) $oferta['price'];
 
         // Imagen: la propia de la variante salvo que el producto pida
         // explícitamente usar la del padre para todas.
@@ -147,6 +151,7 @@ class ProductFeedRowBuilder
             // El clic del anuncio debe caer en la variante anunciada, no en el
             // producto con todo por elegir otra vez.
             'link'       => $this->itemLink($item) . '?variant=' . $variant->id,
+            'original_price' => $oferta['original'],
             'sku'        => (string) ($variant->sku ?: $item->internal_id . '-V' . $variant->id),
             'color'      => $color,
             'size'       => $size,
@@ -154,6 +159,24 @@ class ProductFeedRowBuilder
             'title_base' => (string) $item->description,
             'title_tail' => $suffix,
         ]);
+    }
+
+    /**
+     * Precio tachado del producto sin variantes, vigente hoy (compare_at con
+     * sus fechas), o null. Misma lógica que ItemVariant::offerFor para el padre.
+     */
+    private function parentOriginal(Item $item, float $price): ?float
+    {
+        $compare = $item->compare_at_price ?? null;
+        if ($compare === null || (float) $compare <= 0 || (float) $compare <= $price) {
+            return null;
+        }
+        $desde = $item->compare_at_from ? \Illuminate\Support\Carbon::parse($item->compare_at_from)->startOfDay() : null;
+        $hasta = $item->compare_at_until ? \Illuminate\Support\Carbon::parse($item->compare_at_until)->endOfDay() : null;
+        if (($desde && $desde->gt(now())) || ($hasta && $hasta->lt(now()))) {
+            return null;
+        }
+        return (float) $compare;
     }
 
     /** Campos comunes a padre y variante. */
@@ -164,6 +187,7 @@ class ProductFeedRowBuilder
         return array_merge([
             'item_id'      => $item->id,
             'variant_id'   => null,
+            'original_price' => null,
             'color'        => null,
             'size'         => null,
             'description'  => trim(strip_tags((string) $description)),
@@ -300,6 +324,18 @@ class ProductFeedRowBuilder
     public function formatPrice(array $row): string
     {
         return number_format((float) $row['price'], 2, '.', '') . ' ' . $row['currency'];
+    }
+
+    /** ¿Hay oferta vigente? (precio tachado mayor que el precio). */
+    public function hasSale(array $row): bool
+    {
+        return !empty($row['original_price']) && (float) $row['original_price'] > (float) $row['price'];
+    }
+
+    /** Precio tachado formateado (solo si hasSale). */
+    public function formatOriginalPrice(array $row): string
+    {
+        return number_format((float) $row['original_price'], 2, '.', '') . ' ' . $row['currency'];
     }
 
     public function availability(array $row): string
