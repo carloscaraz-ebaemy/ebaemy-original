@@ -371,11 +371,12 @@
                 function fillFromComponents(comps) {
                     // Distrito de Lima/Callao a partir de la dirección de Google.
                     if (!comps || !window.__mpUbigeoSet) return;
-                    var dist = null, dep = null;
-                    comps.forEach(function (c) {
-                        if (c.types.indexOf('locality') !== -1 || c.types.indexOf('administrative_area_level_3') !== -1 || c.types.indexOf('sublocality_level_1') !== -1) dist = dist || c.long_name;
-                        if (c.types.indexOf('administrative_area_level_1') !== -1 || c.types.indexOf('administrative_area_level_2') !== -1) dep = dep || c.long_name;
-                    });
+                    // Google manda primero la urbanización («Urb Cercado de
+                    // Miraflores»): el distrito es «locality»; si no hay, el
+                    // nivel 3 y, al final, la sublocalidad.
+                    var pick = function (type) { for (var i = 0; i < comps.length; i++) if (comps[i].types.indexOf(type) !== -1) return comps[i].long_name; return null; };
+                    var dist = pick('locality') || pick('administrative_area_level_3') || pick('sublocality_level_1');
+                    var dep = pick('administrative_area_level_1') || pick('administrative_area_level_2');
                     if (!dist) return;
                     var callao = /callao/i.test(dep || '') || /callao/i.test(dist);
                     window.__mpUbigeoSet(callao ? 'CALLAO' : 'LIMA', callao ? 'Callao' : 'Lima', dist.replace(/^Distrito de /i, ''));
