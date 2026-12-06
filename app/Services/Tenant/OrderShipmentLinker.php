@@ -148,6 +148,21 @@ class OrderShipmentLinker
             // Oficina de Shalom elegida en el checkout (ya validada contra el
             // catálogo por el marketplace): se registra igual que desde el
             // formulario público del cliente.
+            // Agencia elegida por el comprador (cualquiera del catálogo).
+            if ($type === ShippingRequest::DELIVERY_AGENCIA && !empty($dest['agency'])
+                && in_array($dest['agency'], ShippingRequest::AGENCIES, true)) {
+                $over['shipping_agency'] = $dest['agency'];
+            }
+            // Delivery en Lima: el punto que marcó en el mapa.
+            if ($type === ShippingRequest::DELIVERY_DOMICILIO && isset($dest['latitude'], $dest['longitude'])
+                && is_numeric($dest['latitude']) && is_numeric($dest['longitude'])) {
+                $over['latitude']  = (float) $dest['latitude'];
+                $over['longitude'] = (float) $dest['longitude'];
+                if (!empty($dest['maps_url'])) {
+                    $over['google_maps_url'] = mb_substr((string) $dest['maps_url'], 0, 255);
+                }
+            }
+
             $office = $dest['agency_office'] ?? null;
             if ($type === ShippingRequest::DELIVERY_AGENCIA && !empty($office['id'])) {
                 $over['shipping_agency'] = 'Shalom';

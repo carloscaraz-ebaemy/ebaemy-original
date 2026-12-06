@@ -28,6 +28,12 @@ class TenantMarketplaceOrder extends Model
         'platform_discount_amount',
         'platform_coupon_assignment_id',
         'item_count',
+        // Entrega de ESTE paquete (2026-12-05).
+        'shipping_mode',
+        'shipping_agency',
+        'agency_office_id',
+        'agency_office_name',
+        'agency_office_address',
         'tenant_order_id',
         'tenant_order_external_id',
         'status',

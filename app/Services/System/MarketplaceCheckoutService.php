@@ -207,6 +207,18 @@ class MarketplaceCheckoutService
                     'delivery_province'    => $customer['province']    ?? null,
                     'delivery_district'    => $customer['district']    ?? null,
                     'delivery_notes'       => $customer['notes']       ?? null,
+                    // Entrega elegida (2026-12-05). El enlace del mapa se arma
+                    // aquí con el punto validado, nunca el que mande el navegador.
+                    'delivery_mode'        => $customer['mode'] ?? null,
+                    'delivery_lat'         => $customer['lat'] ?? null,
+                    'delivery_lng'         => $customer['lng'] ?? null,
+                    'delivery_maps_url'    => isset($customer['lat'], $customer['lng'])
+                        ? 'https://www.google.com/maps/search/?api=1&query=' . $customer['lat'] . ',' . $customer['lng']
+                        : null,
+                    'delivery_agency'      => $customer['agency'] ?? null,
+                    'agency_office_id'     => $customer['office']['id'] ?? null,
+                    'agency_office_name'   => $customer['office']['name'] ?? null,
+                    'agency_office_address'=> $customer['office']['address'] ?? null,
                     'status'               => MarketplaceOrder::STATUS_PENDING,
                     'payment_status'       => 'unpaid',
                     'source'               => 'web',
@@ -280,6 +292,20 @@ class MarketplaceCheckoutService
                         'platform_discount_amount'       => round($platDiscount, 2),
                         'platform_coupon_assignment_id'  => $platCouponData ? $platCouponData['assignment_id'] : null,
                         'item_count'                     => $storeCount,
+                        // Entrega de este paquete: la agencia del pedido, salvo
+                        // que el comprador eligiera otra para esta tienda (no
+                        // trabaja con la del pedido). La oficina elegida solo
+                        // vale para la agencia del pedido.
+                        'shipping_mode'                  => $customer['mode'] ?? null,
+                        'shipping_agency'                => ($customer['mode'] ?? null) === 'agency'
+                            ? (($customer['package_agency'][$store['hostname_id']] ?? null) ?: ($customer['agency'] ?? null))
+                            : null,
+                        'agency_office_id'               => ($customer['mode'] ?? null) === 'agency' && empty($customer['package_agency'][$store['hostname_id']] ?? null)
+                            ? ($customer['office']['id'] ?? null) : null,
+                        'agency_office_name'             => ($customer['mode'] ?? null) === 'agency' && empty($customer['package_agency'][$store['hostname_id']] ?? null)
+                            ? ($customer['office']['name'] ?? null) : null,
+                        'agency_office_address'          => ($customer['mode'] ?? null) === 'agency' && empty($customer['package_agency'][$store['hostname_id']] ?? null)
+                            ? ($customer['office']['address'] ?? null) : null,
                         'status'                         => TenantMarketplaceOrder::STATUS_PENDING,
                         'retry_count'                    => 0,
                     ]);

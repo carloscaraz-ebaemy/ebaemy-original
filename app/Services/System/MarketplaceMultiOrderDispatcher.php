@@ -268,9 +268,21 @@ class MarketplaceMultiOrderDispatcher
             [$geoUbigeo, $geoMode] = $this->resolveCheckoutGeo(
                 $order->delivery_department, $order->delivery_province, $order->delivery_district
             );
+            // La modalidad que eligió el comprador manda (2026-12-05); sin ella
+            // (pedidos anteriores) se deduce del distrito como antes.
+            $chosenMode = in_array($order->delivery_mode ?? null, ['delivery', 'agency'], true) ? $order->delivery_mode : $geoMode;
             app(\App\Services\Tenant\OrderShipmentLinker::class)->ensureFromCheckout($tenantOrder, [
                 'ubigeo'        => $geoUbigeo,
-                'mode'          => $geoMode,
+                'mode'          => $chosenMode,
+                // Provincia: la agencia de ESTE paquete y, si es la del pedido,
+                // la oficina elegida. Lima: el punto del mapa.
+                'agency'        => $chosenMode === 'agency' ? ($sub->shipping_agency ?? $order->delivery_agency) : null,
+                'agency_office' => $chosenMode === 'agency' && !empty($sub->agency_office_id)
+                    ? ['id' => (int) $sub->agency_office_id, 'name' => $sub->agency_office_name, 'address' => $sub->agency_office_address]
+                    : null,
+                'latitude'      => $chosenMode === 'delivery' ? $order->delivery_lat : null,
+                'longitude'     => $chosenMode === 'delivery' ? $order->delivery_lng : null,
+                'maps_url'      => $chosenMode === 'delivery' ? $order->delivery_maps_url : null,
                 'document_type' => in_array(mb_strtolower((string) $order->customer_doc_type), ['ce', 'pasaporte'], true) ? $order->customer_doc_type : null,
                 'department' => $order->delivery_department,
                 'province'   => $order->delivery_province,

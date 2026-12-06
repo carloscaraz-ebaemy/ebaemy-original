@@ -400,3 +400,55 @@ input.mp-co-invalid, select.mp-co-invalid, textarea.mp-co-invalid {
 .mp-ok-btn--primary:hover { background: var(--mp-primary-dark, #0c6b65); color: #fff; text-decoration: none; }
 .mp-ok-btn--ghost { background: #fff; border: 1px solid #e5e7eb; color: var(--mp-ink, #0f172a); }
 .mp-ok-btn--ghost:hover { border-color: #94a3b8; color: var(--mp-ink, #0f172a); text-decoration: none; }
+
+/* ── Entrega: Lima / Callao o Provincia (2026-12-05) ── */
+.mp-co-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 12px; }
+.mp-co-card .mp-co-mode__opt { position: relative; display: block; margin: 0; cursor: pointer; color: inherit; font-size: inherit; }
+.mp-co-mode__opt input { position: absolute; opacity: 0; pointer-events: none; }
+.mp-co-mode__box {
+    display: flex; flex-direction: column; gap: 3px; height: 100%;
+    padding: 12px 14px; border: 1.5px solid #d9e2df; border-radius: 12px; background: #fff;
+    transition: border-color .15s, background-color .15s;
+}
+.mp-co-mode__box strong { font-size: 15px; color: #10201e; }
+.mp-co-mode__box small { font-size: 12.5px; color: #5b6b68; line-height: 1.3; }
+.mp-co-mode__opt input:checked + .mp-co-mode__box { border-color: var(--mp-primary, #0c7c75); background: #ecf7f5; box-shadow: inset 0 0 0 1px var(--mp-primary, #0c7c75); }
+.mp-co-mode__opt input:focus-visible + .mp-co-mode__box { outline: 3px solid rgba(12,124,117,.35); outline-offset: 2px; }
+.mp-co-err-msg { margin: -4px 0 10px; color: #b91c1c; font-size: 13px; font-weight: 600; }
+.mp-co-mode-body[hidden], .mp-co-block[hidden] { display: none !important; }
+.mp-co-block { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.mp-co-label { display: block; font-size: 13.5px; font-weight: 600; color: #10201e; margin: 8px 0 2px; }
+.mp-co-geo {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 0 14px; margin: 6px 0 4px;
+    border: 1.5px solid var(--mp-primary, #0c7c75); border-radius: 12px; background: #fff;
+    color: var(--mp-primary, #0c7c75); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.mp-co-geo:disabled { opacity: .7; cursor: progress; }
+.mp-co-geo-msg, .mp-co-map-hint, .mp-co-agency-note, .mp-co-muted { margin: 2px 0; font-size: 12.5px; color: #5b6b68; line-height: 1.4; }
+.mp-co-map { width: 100%; height: 220px; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8e6; margin-top: 6px; }
+.mp-co-map[hidden] { display: none; }
+.mp-co-agencies { display: flex; flex-wrap: wrap; gap: 8px; }
+.mp-co-card .mp-co-chip { position: relative; display: inline-block; margin: 0; cursor: pointer; }
+.mp-co-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.mp-co-chip span {
+    display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px;
+    border: 1.5px solid #d9e2df; border-radius: 999px; background: #fff;
+    font-size: 13.5px; font-weight: 600; color: #10201e;
+}
+.mp-co-chip input:checked + span { border-color: var(--mp-primary, #0c7c75); background: var(--mp-primary, #0c7c75); color: #fff; }
+.mp-co-chip input:focus-visible + span { outline: 3px solid rgba(12,124,117,.35); outline-offset: 2px; }
+.mp-co-offices[hidden] { display: none; }
+.mp-co-offices__list { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; padding: 2px; }
+.mp-co-card .mp-co-office {
+    display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start;
+    padding: 10px 12px; margin: 0; border: 1.5px solid #e2e8e6; border-radius: 12px; background: #fff; cursor: pointer;
+}
+.mp-co-office input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--mp-primary, #0c7c75); }
+.mp-co-office strong { display: block; font-size: 14px; color: #10201e; }
+.mp-co-office small { display: block; font-size: 12.5px; color: #5b6b68; line-height: 1.35; word-break: break-word; }
+.mp-co-office:has(input:checked) { border-color: var(--mp-primary, #0c7c75); background: #ecf7f5; }
+.mp-co-pkg-agency { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #fff7ed; border: 1px solid #fed7aa; }
+.mp-co-pkg-agency p { margin: 0 0 6px; font-size: 13px; color: #7c2d12; }
+.mp-co-pkg-agency select { width: 100%; min-height: 42px; font-size: 16px; border-radius: 10px; border: 1px solid #e2e8e6; padding: 0 10px; background: #fff; }
+@media (max-width: 380px) { .mp-co-mode__box { padding: 10px 11px; } .mp-co-mode__box strong { font-size: 14px; } }

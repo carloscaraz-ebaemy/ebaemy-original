@@ -209,6 +209,53 @@ class MarketplaceCheckoutController extends Controller
         return response()->json(['success' => true]);
     }
 
+    /**
+     * Oficinas de Shalom en la ciudad que eligió el comprador (provincia).
+     * El checkout solo conoce NOMBRES (departamento / provincia / distrito):
+     * se buscan las oficinas de esa provincia y primero las del distrito; si
+     * la provincia no tiene ninguna, las del departamento. Público y cacheable.
+     */
+    public function agencyOffices(Request $request)
+    {
+        $fold = static fn ($v) => mb_strtoupper(trim((string) preg_replace('/\s+/u', ' ',
+            strtr(\Illuminate\Support\Str::ascii((string) $v), ["'" => '']))));
+        $dep  = $fold($request->query('dep'));
+        $prov = $fold($request->query('prov'));
+        $dist = $fold($request->query('dist'));
+        if ($dep === '' || $prov === '') {
+            return response()->json(['offices' => [], 'scope' => 'none']);
+        }
+
+        try {
+            $all = \App\Models\System\ShalomAgency::selectable()
+                ->get(['ter_id', 'name', 'department', 'province', 'zone', 'address', 'hours']);
+        } catch (\Throwable $e) {
+            return response()->json(['offices' => [], 'scope' => 'none']);
+        }
+
+        $inProv = $all->filter(fn ($a) => $fold($a->department) === $dep && $fold($a->province) === $prov);
+        $scope  = 'province';
+        $list   = $inProv;
+        if ($list->isEmpty()) {
+            $list  = $all->filter(fn ($a) => $fold($a->department) === $dep);
+            $scope = $list->isEmpty() ? 'none' : 'department';
+        }
+
+        $offices = $list
+            ->sortBy(fn ($a) => ($dist !== '' && ($fold($a->zone) === $dist || $fold($a->name) === $dist) ? '0' : '1') . $a->name)
+            ->take(40)
+            ->map(fn ($a) => [
+                'id'       => (int) $a->ter_id,
+                'name'     => \Illuminate\Support\Str::title(mb_strtolower((string) $a->name)),
+                'address'  => (string) $a->address,
+                'hours'    => (string) $a->hours,
+                'here'     => $dist !== '' && ($fold($a->zone) === $dist || $fold($a->name) === $dist),
+            ])->values();
+
+        return response()->json(['offices' => $offices, 'scope' => $scope])
+            ->header('Cache-Control', 'public, max-age=1800');
+    }
+
     public function store(Request $request)
     {
         // Honeypot: si rellenan `website` es bot.
@@ -222,7 +269,17 @@ class MarketplaceCheckoutController extends Controller
             'customer_doc_number'  => 'nullable|string|max:20',
             'customer_phone'       => 'required|string|max:40',
             'customer_email'       => 'nullable|email|max:180',
-            'delivery_address'     => 'required|string|max:500',
+            // Entrega (2026-12-05): «Lima / Callao» con el punto del mapa o
+            // «Provincia» con agencia y oficina. En provincia la dirección es
+            // opcional: se recoge en la agencia.
+            'delivery_mode'        => 'required|in:delivery,agency',
+            'delivery_address'     => 'required_if:delivery_mode,delivery|nullable|string|max:500',
+            'delivery_lat'         => 'nullable|numeric|between:-19,0',
+            'delivery_lng'         => 'nullable|numeric|between:-82,-68',
+            'delivery_agency'      => ['required_if:delivery_mode,agency', 'nullable', \Illuminate\Validation\Rule::in(\App\Models\Tenant\ShippingRequest::AGENCIES)],
+            'agency_office_id'     => 'nullable|integer',
+            'package_agency'       => 'nullable|array',
+            'package_agency.*'     => ['nullable', \Illuminate\Validation\Rule::in(\App\Models\Tenant\ShippingRequest::AGENCIES)],
             'delivery_department'  => 'nullable|string|max:80',
             'delivery_province'    => 'nullable|string|max:80',
             'delivery_district'    => 'nullable|string|max:80',
@@ -248,7 +305,36 @@ class MarketplaceCheckoutController extends Controller
             $problems['customer_doc_number'] = $docError;
         }
         if (trim((string) ($data['delivery_district'] ?? '')) === '') {
-            $problems['delivery_district'] = 'Escribe tu distrito y elígelo de la lista.';
+            $problems['delivery_district'] = $data['delivery_mode'] === 'agency'
+                ? 'Escribe la ciudad o distrito de destino y elígelo de la lista.'
+                : 'Escribe tu distrito y elígelo de la lista.';
+        } else {
+            // La modalidad tiene que casar con el destino: Lima/Callao se
+            // entrega a domicilio; el resto del país, por agencia.
+            $esLima = mb_strtoupper((string) ($data['delivery_province'] ?? '')) === 'LIMA'
+                   || mb_strtoupper((string) ($data['delivery_department'] ?? '')) === 'CALLAO';
+            if ($data['delivery_mode'] === 'delivery' && !$esLima) {
+                $problems['delivery_district'] = 'Ese distrito no es de Lima ni Callao: elige «Provincia» para enviarlo por agencia.';
+            } elseif ($data['delivery_mode'] === 'agency' && $esLima) {
+                $problems['delivery_district'] = 'Ese distrito es de Lima o Callao: elige «Lima / Callao» para recibirlo en tu dirección.';
+            }
+        }
+        // Oficina de Shalom: se valida contra el catálogo y se guarda su
+        // nombre y dirección tal como están ahí (no lo que mande el navegador).
+        $office = null;
+        if (($data['delivery_mode'] ?? null) === 'agency' && ($data['delivery_agency'] ?? null) === 'Shalom') {
+            if (!empty($data['agency_office_id'])) {
+                $o = \App\Models\System\ShalomAgency::selectable()->find((int) $data['agency_office_id']);
+                if ($o) {
+                    $office = ['id' => (int) $o->ter_id, 'name' => \Illuminate\Support\Str::title(mb_strtolower((string) $o->name)), 'address' => (string) $o->address];
+                } else {
+                    $problems['agency_office_id'] = 'Esa oficina de Shalom ya no está disponible: elige otra.';
+                }
+            } elseif (\App\Models\System\ShalomAgency::selectable()
+                ->whereRaw('UPPER(department) = ?', [mb_strtoupper(\Illuminate\Support\Str::ascii((string) ($data['delivery_department'] ?? '')))])
+                ->exists()) {
+                $problems['agency_office_id'] = 'Elige la oficina de Shalom donde vas a recoger tu pedido.';
+            }
         }
         if ($problems) {
             throw \Illuminate\Validation\ValidationException::withMessages($problems);
@@ -272,7 +358,16 @@ class MarketplaceCheckoutController extends Controller
             'doc_number'  => $data['customer_doc_number']  ?? null,
             'phone'       => $data['customer_phone'],
             'email'       => $data['customer_email']       ?? null,
-            'address'     => $data['delivery_address'],
+            'address'     => trim((string) ($data['delivery_address'] ?? '')) !== ''
+                ? $data['delivery_address']
+                : ($office ? 'Recojo en agencia ' . $data['delivery_agency'] . ': ' . $office['name'] . ' — ' . $office['address']
+                           : 'Recojo en agencia ' . ($data['delivery_agency'] ?? '')),
+            'mode'        => $data['delivery_mode'],
+            'lat'         => $data['delivery_mode'] === 'delivery' && isset($data['delivery_lat'], $data['delivery_lng']) ? (float) $data['delivery_lat'] : null,
+            'lng'         => $data['delivery_mode'] === 'delivery' && isset($data['delivery_lat'], $data['delivery_lng']) ? (float) $data['delivery_lng'] : null,
+            'agency'      => $data['delivery_mode'] === 'agency' ? ($data['delivery_agency'] ?? null) : null,
+            'office'      => $office,
+            'package_agency' => $data['delivery_mode'] === 'agency' ? array_filter((array) ($data['package_agency'] ?? [])) : [],
             'department'  => $data['delivery_department']  ?? null,
             'province'    => $data['delivery_province']    ?? null,
             'district'    => $data['delivery_district']    ?? null,

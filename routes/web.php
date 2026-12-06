@@ -1988,6 +1988,9 @@ if ($hostname) {
         // en preview (commit=false) para retornar el descuento aplicable sin
         // alterar los contadores. Throttle agresivo para evitar fuerza bruta
         // de códigos.
+        // Oficinas de la agencia en la ciudad elegida (entrega en provincia).
+        Route::get('marketplace/checkout/oficinas', 'MarketplaceCheckoutController@agencyOffices')
+             ->middleware('throttle:60,1')->name('marketplace.checkout.offices');
         Route::post('marketplace/checkout/coupon', 'MarketplaceCheckoutController@validateCoupon')
              ->middleware('throttle:20,1')->name('marketplace.checkout.coupon');
         Route::delete('marketplace/checkout/coupon/{hostnameId}', 'MarketplaceCheckoutController@removeCoupon')

@@ -80,33 +80,361 @@
                 </div>
             </section>
 
-            <section class="mp-co-card mp-co-step">
+            @php
+                // Agencias con las que trabaja cada tienda del carrito (su
+                // política de envío). Una tienda sin política acepta cualquiera.
+                $coAgencyCatalog = \App\Models\Tenant\ShippingRequest::AGENCIES;
+                $coStoresAgencies = $stores->map(fn ($st) => [
+                    'id'       => (int) $st['hostname_id'],
+                    'name'     => $st['tenant_name'],
+                    'agencies' => array_values(array_intersect($coAgencyCatalog, (array) data_get($st, 'shipping.province.agencies', []))),
+                ])->values();
+                $coAgencyOptions = collect($coStoresAgencies)->pluck('agencies')->flatten()->unique()->values()->all();
+                $coAgencyOptions = $coAgencyOptions ?: ['Shalom', 'Olva Courier', 'Marvisur', 'Cruz del Sur Cargo', 'Flores'];
+                if (!in_array('Shalom', $coAgencyOptions, true)) array_unshift($coAgencyOptions, 'Shalom');
+                $coMode = old('delivery_mode');
+                $coMapsKey = config('services.google_maps.key');
+            @endphp
+            <section class="mp-co-card mp-co-step" data-delivery>
                 <h3><span class="mp-co-step__n">2</span> ¿Dónde lo entregamos?</h3>
 
-                <label for="coPlace">Distrito *</label>
-                <div class="mp-co-place">
-                    <input id="coPlace" type="text" autocomplete="off" placeholder="Escribe tu distrito, p. ej. Miraflores o Talara"
-                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="coPlaceList" data-place-input>
-                    <ul id="coPlaceList" class="mp-co-place__list" role="listbox" hidden data-place-list></ul>
+                {{-- Lima / Callao o Provincia (2026-12-05, pedido del dueño).
+                     Lima: dirección con el punto real del mapa. Provincia:
+                     ciudad, agencia y oficina donde recoge. --}}
+                <div class="mp-co-mode" role="radiogroup" aria-label="Destino">
+                    <label class="mp-co-mode__opt">
+                        <input type="radio" name="delivery_mode" value="delivery" {{ $coMode === 'delivery' ? 'checked' : '' }} required>
+                        <span class="mp-co-mode__box">
+                            <strong>Lima / Callao</strong>
+                            <small>Te lo llevan a tu dirección</small>
+                        </span>
+                    </label>
+                    <label class="mp-co-mode__opt">
+                        <input type="radio" name="delivery_mode" value="agency" {{ $coMode === 'agency' ? 'checked' : '' }}>
+                        <span class="mp-co-mode__box">
+                            <strong>Provincia</strong>
+                            <small>Lo recoges en una agencia</small>
+                        </span>
+                    </label>
                 </div>
-                {{-- Almacen del ubigeo: ocultos pero vivos (los usa el envio por
-                     zona y el autocompletado del RUC). --}}
-                <div class="mp-co-ubigeo-store" aria-hidden="true">
-                    <select name="delivery_department" data-ubigeo="dep" data-old="{{ old('delivery_department') }}" tabindex="-1"><option value="">—</option></select>
-                    <select name="delivery_province" data-ubigeo="prov" data-old="{{ old('delivery_province') }}" tabindex="-1" disabled><option value="">—</option></select>
-                    <select name="delivery_district" data-ubigeo="dist" data-old="{{ old('delivery_district') }}" tabindex="-1" disabled><option value="">—</option></select>
+                <p class="mp-co-err-msg" data-mode-err hidden>Elige si es para Lima / Callao o para provincia.</p>
+
+                <div class="mp-co-mode-body" data-mode-body {{ $coMode ? '' : 'hidden' }}>
+                    <label for="coPlace" data-place-label>{{ $coMode === 'agency' ? 'Ciudad o distrito de destino *' : 'Distrito *' }}</label>
+                    <div class="mp-co-place">
+                        <input id="coPlace" type="text" autocomplete="off" placeholder="{{ $coMode === 'agency' ? 'Ej. Arequipa, Trujillo, Piura…' : 'Ej. Miraflores, San Juan de Lurigancho…' }}"
+                               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="coPlaceList" data-place-input>
+                        <ul id="coPlaceList" class="mp-co-place__list" role="listbox" hidden data-place-list></ul>
+                    </div>
+                    {{-- Almacen del ubigeo: ocultos pero vivos (los usa el envio por
+                         zona y el autocompletado del RUC). --}}
+                    <div class="mp-co-ubigeo-store" aria-hidden="true">
+                        <select name="delivery_department" data-ubigeo="dep" data-old="{{ old('delivery_department') }}" tabindex="-1"><option value="">—</option></select>
+                        <select name="delivery_province" data-ubigeo="prov" data-old="{{ old('delivery_province') }}" tabindex="-1" disabled><option value="">—</option></select>
+                        <select name="delivery_district" data-ubigeo="dist" data-old="{{ old('delivery_district') }}" tabindex="-1" disabled><option value="">—</option></select>
+                    </div>
+
+                    {{-- ── Lima / Callao: dirección + ubicación real ── --}}
+                    <div class="mp-co-block" data-mode-block="delivery" {{ $coMode === 'delivery' ? '' : 'hidden' }}>
+                        @if($coMapsKey)
+                            <button type="button" class="mp-co-geo" data-geo-btn>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+                                <span>Usar mi ubicación actual</span>
+                            </button>
+                            <p class="mp-co-geo-msg" data-geo-msg role="status" hidden></p>
+                        @endif
+                        <label for="coAddr">Dirección *</label>
+                        <input id="coAddr" type="text" name="delivery_address" maxlength="500" autocomplete="street-address"
+                               placeholder="Ej. Av. Arequipa 123, dpto 4B"
+                               value="{{ old('delivery_address') }}">
+                        @if($coMapsKey)
+                            <div class="mp-co-map" data-map hidden></div>
+                            <p class="mp-co-map-hint" data-map-hint hidden>Si el marcador no está en tu puerta, arrástralo hasta tu casa.</p>
+                        @endif
+                        <input type="hidden" name="delivery_lat" value="{{ old('delivery_lat') }}" data-lat>
+                        <input type="hidden" name="delivery_lng" value="{{ old('delivery_lng') }}" data-lng>
+                    </div>
+
+                    {{-- ── Provincia: agencia + oficina ── --}}
+                    <div class="mp-co-block" data-mode-block="agency" {{ $coMode === 'agency' ? '' : 'hidden' }}>
+                        <span class="mp-co-label">Agencia *</span>
+                        <div class="mp-co-agencies" role="radiogroup" aria-label="Agencia">
+                            @foreach($coAgencyOptions as $ag)
+                                <label class="mp-co-chip">
+                                    <input type="radio" name="delivery_agency" value="{{ $ag }}" {{ old('delivery_agency', 'Shalom') === $ag ? 'checked' : '' }}>
+                                    <span>{{ $ag }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+
+                        <div class="mp-co-offices" data-offices hidden>
+                            <span class="mp-co-label">Oficina de Shalom donde recoges *</span>
+                            <div class="mp-co-offices__list" data-offices-list role="radiogroup" aria-label="Oficina de Shalom"></div>
+                            <p class="mp-co-err-msg" data-office-err hidden>Elige la oficina donde vas a recoger.</p>
+                        </div>
+                        <input type="hidden" name="agency_office_id" value="{{ old('agency_office_id') }}" data-office-id>
+                        <p class="mp-co-agency-note" data-agency-note hidden></p>
+
+                        {{-- Paquetes de tiendas que no trabajan con la agencia elegida. --}}
+                        <div class="mp-co-pkg-agencies" data-pkg-agencies></div>
+                    </div>
+
+                    <details class="mp-co-notes" {{ old('delivery_notes') ? 'open' : '' }}>
+                        <summary>+ Agregar referencia o indicaciones</summary>
+                        <textarea name="delivery_notes" rows="2" maxlength="1000" placeholder="Frente al parque, tocar el timbre 2, horario…">{{ old('delivery_notes') }}</textarea>
+                    </details>
                 </div>
-
-                <label for="coAddr">Dirección *</label>
-                <input id="coAddr" type="text" name="delivery_address" required maxlength="500" autocomplete="street-address"
-                       placeholder="Ej. Av. Arequipa 123, dpto 4B"
-                       value="{{ old('delivery_address') }}">
-
-                <details class="mp-co-notes" {{ old('delivery_notes') ? 'open' : '' }}>
-                    <summary>+ Agregar referencia o indicaciones</summary>
-                    <textarea name="delivery_notes" rows="2" maxlength="1000" placeholder="Frente al parque, tocar el timbre 2, horario…">{{ old('delivery_notes') }}</textarea>
-                </details>
             </section>
+            @php
+                $coDeliveryJson = json_encode([
+                    'stores'        => $coStoresAgencies,
+                    'mapsKey'       => $coMapsKey ?: null,
+                    'officesUrl'    => route('marketplace.checkout.offices'),
+                    'office'        => old('agency_office_id'),
+                    'packageAgency' => old('package_agency', []),
+                ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+            @endphp
+            <script type="application/json" id="coDeliveryData">{!! $coDeliveryJson !!}</script>
+            <script>
+            // ── Entrega: Lima / Callao (mapa) o Provincia (agencia + oficina) ──
+            (function () {
+                var root = document.querySelector('[data-delivery]');
+                if (!root) return;
+                var cfg = {};
+                try { cfg = JSON.parse(document.getElementById('coDeliveryData').textContent || '{}'); } catch (e) {}
+                var $ = function (s, r) { return (r || root).querySelector(s); };
+                var $$ = function (s, r) { return Array.prototype.slice.call((r || root).querySelectorAll(s)); };
+                var body = $('[data-mode-body]');
+                var placeIn = $('[data-place-input]');
+                var placeLabel = $('[data-place-label]');
+                var addr = $('#coAddr');
+                var latIn = $('[data-lat]'), lngIn = $('[data-lng]');
+                var officeIdIn = $('[data-office-id]');
+                var officesBox = $('[data-offices]'), officesList = $('[data-offices-list]');
+                var note = $('[data-agency-note]'), pkgBox = $('[data-pkg-agencies]');
+                var officesLoaded = 0;
+
+                function mode() { var m = root.querySelector('[name="delivery_mode"]:checked'); return m ? m.value : null; }
+                function agency() { var a = root.querySelector('[name="delivery_agency"]:checked'); return a ? a.value : null; }
+                function place() {
+                    return {
+                        dep: (document.querySelector('[data-ubigeo="dep"]') || {}).value || '',
+                        prov: (document.querySelector('[data-ubigeo="prov"]') || {}).value || '',
+                        dist: (document.querySelector('[data-ubigeo="dist"]') || {}).value || ''
+                    };
+                }
+                function clearPlace() {
+                    if (placeIn) placeIn.value = '';
+                    var dep = document.querySelector('[data-ubigeo="dep"]');
+                    if (dep && dep.value) { dep.value = ''; dep.dispatchEvent(new Event('change')); }
+                }
+
+                // ── Modalidad ──
+                function applyMode(fromUser) {
+                    var m = mode();
+                    var err = $('[data-mode-err]'); if (err && m) err.hidden = true;
+                    if (body) body.hidden = !m;
+                    $$('[data-mode-block]').forEach(function (b) { b.hidden = b.getAttribute('data-mode-block') !== m; });
+                    if (placeLabel) placeLabel.textContent = m === 'agency' ? 'Ciudad o distrito de destino *' : 'Distrito *';
+                    if (placeIn) placeIn.placeholder = m === 'agency' ? 'Ej. Arequipa, Trujillo, Piura…' : 'Ej. Miraflores, San Juan de Lurigancho…';
+                    if (addr) addr.required = m === 'delivery';
+                    // Al cambiar de modalidad, el distrito elegido para la otra ya no sirve.
+                    if (fromUser) {
+                        var p = place();
+                        var esLima = /^LIMA$/i.test(p.prov) || /^CALLAO$/i.test(p.dep);
+                        if (p.dist && ((m === 'delivery' && !esLima) || (m === 'agency' && esLima))) clearPlace();
+                    }
+                    if (m === 'delivery') ensureMap();
+                    if (m === 'agency') refreshAgency();
+                }
+                $$('[name="delivery_mode"]').forEach(function (r) { r.addEventListener('change', function () { applyMode(true); }); });
+
+                // ── Provincia: agencia, oficinas y paquetes que no la usan ──
+                function refreshAgency() {
+                    var ag = agency();
+                    var p = place();
+                    // Oficinas: solo Shalom tiene catálogo.
+                    if (ag === 'Shalom' && p.dist) {
+                        loadOffices(p);
+                    } else {
+                        officesBox.hidden = true; officesLoaded = 0; officeIdIn.value = '';
+                    }
+                    if (note) {
+                        if (ag && ag !== 'Shalom') { note.textContent = 'La tienda te confirma por WhatsApp la dirección de la oficina de ' + ag + ' en tu ciudad.'; note.hidden = false; }
+                        else if (ag === 'Shalom' && !p.dist) { note.textContent = 'Elige tu ciudad arriba para ver las oficinas de Shalom.'; note.hidden = false; }
+                        else note.hidden = true;
+                    }
+                    renderPackages(ag);
+                }
+                var lastKey = '';
+                function loadOffices(p) {
+                    var key = p.dep + '|' + p.prov + '|' + p.dist;
+                    if (key === lastKey && officesLoaded) { officesBox.hidden = false; return; }
+                    lastKey = key;
+                    officesBox.hidden = false;
+                    officesList.innerHTML = '<p class="mp-co-muted">Buscando oficinas…</p>';
+                    var url = cfg.officesUrl + '?dep=' + encodeURIComponent(p.dep) + '&prov=' + encodeURIComponent(p.prov) + '&dist=' + encodeURIComponent(p.dist);
+                    fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) {
+                            var list = (d && d.offices) || [];
+                            officesLoaded = list.length;
+                            officesList.innerHTML = '';
+                            if (!list.length) {
+                                officesList.innerHTML = '<p class="mp-co-muted">No encontramos oficinas de Shalom en esa zona. La tienda te escribe para coordinar dónde recoger.</p>';
+                                officeIdIn.value = '';
+                                return;
+                            }
+                            if (d.scope === 'department') {
+                                var h = document.createElement('p'); h.className = 'mp-co-muted';
+                                h.textContent = 'No hay oficina en tu provincia; estas son las más cercanas del departamento.';
+                                officesList.appendChild(h);
+                            }
+                            var keep = officeIdIn.value || cfg.office || '';
+                            list.forEach(function (o, i) {
+                                var lab = document.createElement('label'); lab.className = 'mp-co-office';
+                                var inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'agency_office_pick'; inp.value = o.id;
+                                if (String(o.id) === String(keep) || (!keep && list.length === 1)) { inp.checked = true; officeIdIn.value = o.id; }
+                                inp.addEventListener('change', function () { officeIdIn.value = o.id; var e = $('[data-office-err]'); if (e) e.hidden = true; });
+                                var txt = document.createElement('span');
+                                var b = document.createElement('strong'); b.textContent = o.name + (o.here ? ' · en tu distrito' : '');
+                                var sm = document.createElement('small'); sm.textContent = o.address + (o.hours ? ' · ' + o.hours : '');
+                                txt.appendChild(b); txt.appendChild(sm);
+                                lab.appendChild(inp); lab.appendChild(txt);
+                                officesList.appendChild(lab);
+                            });
+                        })
+                        .catch(function () {
+                            officesLoaded = 0;
+                            officesList.innerHTML = '<p class="mp-co-muted">No pudimos cargar las oficinas. La tienda te escribe para coordinar dónde recoger.</p>';
+                        });
+                }
+                window.__mpOfficeMissing = function () {
+                    var miss = mode() === 'agency' && agency() === 'Shalom' && officesLoaded > 0 && !officeIdIn.value;
+                    var e = $('[data-office-err]'); if (e) e.hidden = !miss;
+                    return miss;
+                };
+                function renderPackages(ag) {
+                    if (!pkgBox) return;
+                    pkgBox.innerHTML = '';
+                    (cfg.stores || []).forEach(function (st) {
+                        if (!ag || !st.agencies || !st.agencies.length || st.agencies.indexOf(ag) !== -1) return;
+                        var wrap = document.createElement('div'); wrap.className = 'mp-co-pkg-agency';
+                        var p = document.createElement('p');
+                        p.textContent = st.name + ' no envía por ' + ag + '. Elige otra agencia para ese paquete:';
+                        var sel = document.createElement('select'); sel.name = 'package_agency[' + st.id + ']';
+                        var prev = (cfg.packageAgency || {})[st.id];
+                        st.agencies.forEach(function (a) { var o = document.createElement('option'); o.value = a; o.textContent = a; if (a === prev) o.selected = true; sel.appendChild(o); });
+                        wrap.appendChild(p); wrap.appendChild(sel);
+                        pkgBox.appendChild(wrap);
+                    });
+                }
+                $$('[name="delivery_agency"]').forEach(function (r) { r.addEventListener('change', refreshAgency); });
+                // El distrito lo cambia el buscador (selects ocultos).
+                ['dep', 'prov', 'dist'].forEach(function (k) {
+                    var sel = document.querySelector('[data-ubigeo="' + k + '"]');
+                    if (sel) sel.addEventListener('change', function () { if (mode() === 'agency') refreshAgency(); });
+                });
+                var distSel = document.querySelector('[data-ubigeo="dist"]');
+                if (distSel && window.MutationObserver) {
+                    // __mpUbigeoSet fija el valor sin disparar «change».
+                    var last = '';
+                    setInterval(function () { var v = distSel.value; if (v !== last) { last = v; if (mode() === 'agency') refreshAgency(); } }, 400);
+                }
+
+                // ── Lima: mapa con ubicación real (Google Maps) ──
+                var map = null, marker = null, geocoder = null, mapsPromise = null;
+                var mapBox = $('[data-map]'), mapHint = $('[data-map-hint]');
+                var geoBtn = $('[data-geo-btn]'), geoMsg = $('[data-geo-msg]');
+                var LIMA = { lat: -12.0464, lng: -77.0428 };
+                function loadMaps() {
+                    if (!cfg.mapsKey) return Promise.reject();
+                    if (window.google && google.maps && google.maps.places) return Promise.resolve();
+                    if (mapsPromise) return mapsPromise;
+                    mapsPromise = new Promise(function (ok, bad) {
+                        window.__coMapsReady = ok;
+                        var s = document.createElement('script');
+                        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(cfg.mapsKey) + '&libraries=places&callback=__coMapsReady&language=es&region=PE';
+                        s.async = true; s.onerror = function () { mapsPromise = null; bad(); };
+                        document.head.appendChild(s);
+                    });
+                    return mapsPromise;
+                }
+                function setPoint(latlng, pan) {
+                    latIn.value = latlng.lat().toFixed(7); lngIn.value = latlng.lng().toFixed(7);
+                    if (!map) return;
+                    mapBox.hidden = false; if (mapHint) mapHint.hidden = false;
+                    google.maps.event.trigger(map, 'resize');
+                    marker.setPosition(latlng); marker.setVisible(true);
+                    if (pan !== false) { map.panTo(latlng); if (map.getZoom() < 16) map.setZoom(17); }
+                }
+                function fillFromComponents(comps) {
+                    // Distrito de Lima/Callao a partir de la dirección de Google.
+                    if (!comps || !window.__mpUbigeoSet) return;
+                    var dist = null, dep = null;
+                    comps.forEach(function (c) {
+                        if (c.types.indexOf('locality') !== -1 || c.types.indexOf('administrative_area_level_3') !== -1 || c.types.indexOf('sublocality_level_1') !== -1) dist = dist || c.long_name;
+                        if (c.types.indexOf('administrative_area_level_1') !== -1 || c.types.indexOf('administrative_area_level_2') !== -1) dep = dep || c.long_name;
+                    });
+                    if (!dist) return;
+                    var callao = /callao/i.test(dep || '') || /callao/i.test(dist);
+                    window.__mpUbigeoSet(callao ? 'CALLAO' : 'LIMA', callao ? 'Callao' : 'Lima', dist.replace(/^Distrito de /i, ''));
+                }
+                function reverse(latlng, fillAddr) {
+                    if (!geocoder) return;
+                    geocoder.geocode({ location: latlng }, function (res, st) {
+                        if (st !== 'OK' || !res || !res[0]) return;
+                        if (fillAddr && addr) addr.value = res[0].formatted_address.replace(/, Perú$/, '');
+                        fillFromComponents(res[0].address_components);
+                    });
+                }
+                function ensureMap() {
+                    if (!mapBox || map) return;
+                    loadMaps().then(function () {
+                        geocoder = new google.maps.Geocoder();
+                        var start = (latIn.value && lngIn.value) ? new google.maps.LatLng(+latIn.value, +lngIn.value) : null;
+                        map = new google.maps.Map(mapBox, { center: start || LIMA, zoom: start ? 17 : 12, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, gestureHandling: 'cooperative' });
+                        marker = new google.maps.Marker({ map: map, position: start || LIMA, draggable: true, visible: !!start });
+                        if (start) { mapBox.hidden = false; if (mapHint) mapHint.hidden = false; }
+                        marker.addListener('dragend', function () { setPoint(marker.getPosition(), false); reverse(marker.getPosition(), false); });
+                        map.addListener('click', function (e) { setPoint(e.latLng, false); reverse(e.latLng, false); });
+                        if (addr) {
+                            addr.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+                            var ac = new google.maps.places.Autocomplete(addr, { componentRestrictions: { country: 'pe' }, fields: ['geometry', 'formatted_address', 'address_components'] });
+                            ac.setBounds(new google.maps.LatLngBounds({ lat: -12.55, lng: -77.25 }, { lat: -11.55, lng: -76.6 }));
+                            ac.addListener('place_changed', function () {
+                                var pl = ac.getPlace();
+                                if (!pl || !pl.geometry) return;
+                                setPoint(pl.geometry.location);
+                                fillFromComponents(pl.address_components);
+                            });
+                        }
+                    }).catch(function () { if (mapBox) mapBox.hidden = true; });
+                }
+                if (geoBtn) geoBtn.addEventListener('click', function () {
+                    var say = function (t) { geoMsg.textContent = t; geoMsg.hidden = !t; };
+                    if (!navigator.geolocation) { say('Tu navegador no permite compartir la ubicación. Escribe tu dirección.'); return; }
+                    say(''); geoBtn.disabled = true; geoBtn.querySelector('span').textContent = 'Buscando tu ubicación…';
+                    navigator.geolocation.getCurrentPosition(function (pos) {
+                        geoBtn.disabled = false; geoBtn.querySelector('span').textContent = 'Usar mi ubicación actual';
+                        loadMaps().then(function () {
+                            ensureMap();
+                            var wait = setInterval(function () {
+                                if (!map) return; clearInterval(wait);
+                                var ll = new google.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+                                setPoint(ll); reverse(ll, true);
+                                if (pos.coords.accuracy > 150) say('Tu ubicación es aproximada: revisa el marcador y arrástralo a tu puerta.');
+                            }, 150);
+                        });
+                    }, function (err) {
+                        geoBtn.disabled = false; geoBtn.querySelector('span').textContent = 'Usar mi ubicación actual';
+                        say(err.code === 1 ? 'No diste permiso para ver tu ubicación. Actívalo en el candado de la barra o escribe tu dirección.' : 'No pudimos obtener tu ubicación. Revisa que el GPS esté encendido o escribe tu dirección.');
+                    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+                });
+
+                applyMode(false);
+            })();
+            </script>
 
             <div class="mp-co-foot">
                 <p class="mp-co-foot__pay"><span class="mp-co-paytag">✓ Sin pago adelantado</span> Pagas a cada tienda cuando te escribe (Yape, Plin, transferencia o contraentrega).</p>
@@ -681,7 +1009,12 @@
                 return;
             }
             const found = [];
+            const modeEl = document.querySelector('[name="delivery_mode"]:checked');
+            const mode = modeEl ? modeEl.value : null;
             for (const e of index) {
+                // Lima / Callao solo busca distritos de Lima y Callao; Provincia, el resto.
+                if (mode === 'delivery' && !e.lima) continue;
+                if (mode === 'agency' && e.lima) continue;
                 const rank = e.d === q ? 0 : (e.d.startsWith(q) ? 1 : (e.d.includes(' ' + q) ? 2 : (e.all.includes(q) ? 3 : -1)));
                 if (rank >= 0) found.push([rank * 2 + (e.lima ? 0 : 1), e]);
             }
@@ -758,6 +1091,7 @@
         }
         window.__mpClearErr = clearErr;
 
+        const modeOn0 = () => document.querySelector('[name="delivery_mode"]:checked');
         function validate() {
             const errors = [];
             const name  = $('[name="customer_name"]');
@@ -800,12 +1134,23 @@
             const dist  = $('[name="delivery_district"]');
             if (place) {
                 clearErr(place);
-                if (!dist || !dist.value) { setErr(place, 'Escribe tu distrito y elígelo de la lista.'); errors.push(place); }
+                if (modeOn0() && (!dist || !dist.value)) { setErr(place, (modeOn0().value === 'agency' ? 'Escribe la ciudad o distrito de destino' : 'Escribe tu distrito') + ' y elígelo de la lista.'); errors.push(place); }
             }
 
-            if (!addr.value.trim() || addr.value.trim().length < 5) {
-                setErr(addr, 'Ingresa la dirección de entrega.');
-                errors.push(addr);
+            const modeOn = document.querySelector('[name="delivery_mode"]:checked');
+            const modeErr = document.querySelector('[data-mode-err]');
+            if (modeErr) modeErr.hidden = !!modeOn;
+            if (!modeOn) {
+                const first = document.querySelector('[name="delivery_mode"]');
+                if (first) errors.unshift(first);
+            } else if (modeOn.value === 'delivery') {
+                if (!addr.value.trim() || addr.value.trim().length < 5) {
+                    setErr(addr, 'Ingresa la dirección de entrega.');
+                    errors.push(addr);
+                }
+            } else if (window.__mpOfficeMissing && window.__mpOfficeMissing()) {
+                const box = document.querySelector('[data-offices]');
+                if (box) errors.push(box.querySelector('input') || box);
             }
 
             return errors;

@@ -31,6 +31,16 @@ class MarketplaceOrder extends Model
         'delivery_province',
         'delivery_district',
         'delivery_notes',
+        // Entrega elegida en el checkout (2026-12-05): modalidad, punto del
+        // mapa (Lima) y agencia/oficina (provincia).
+        'delivery_mode',
+        'delivery_lat',
+        'delivery_lng',
+        'delivery_maps_url',
+        'delivery_agency',
+        'agency_office_id',
+        'agency_office_name',
+        'agency_office_address',
         'subtotal',
         'discount_total',
         'total',
