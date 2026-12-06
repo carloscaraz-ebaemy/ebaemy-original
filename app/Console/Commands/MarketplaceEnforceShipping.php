@@ -8,7 +8,6 @@ use App\Services\Marketplace\MarketplaceNotifier;
 use App\Services\Marketplace\StoreContactResolver;
 use Hyn\Tenancy\Environment;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -20,7 +19,7 @@ use Illuminate\Support\Facades\Log;
  * Este comando (diario) avisa a la tienda y, pasado el plazo de gracia
  * (config marketplace.shipping_grace_days, 7), pausa sus listings hasta que
  * confirme. El sync del catálogo respeta la pausa (MarketplaceListingSyncService
- * consulta shippingGraceExpired()). Al confirmar envíos, el siguiente sync
+ * consulta graceExpired()). Al confirmar envíos, el siguiente sync
  * los reactiva.
  */
 class MarketplaceEnforceShipping extends Command
@@ -28,13 +27,26 @@ class MarketplaceEnforceShipping extends Command
     protected $signature = 'marketplace:enforce-shipping {--dry-run : Solo lista lo que haría}';
     protected $description = 'Avisa y, tras el plazo de gracia, pausa los listings de tiendas sin política de envío confirmada';
 
-    public const CACHE_PREFIX = 'mp_shipping_grace_';
-
-    /** Primer aviso a la tienda (inicio del plazo de gracia), o null. */
+    /**
+     * Primer aviso a la tienda (inicio del plazo de gracia), o null. Vive en
+     * clients.mp_shipping_grace_started_at: en Cache se perdía porque el
+     * prefijo cambia al entrar y salir de cada tenant.
+     */
     public static function graceStartedAt(int $hostnameId): ?\Illuminate\Support\Carbon
     {
-        $v = Cache::get(self::CACHE_PREFIX . $hostnameId);
-        return $v ? \Illuminate\Support\Carbon::parse($v) : null;
+        try {
+            $v = \Illuminate\Support\Facades\DB::connection('system')->table('clients')
+                ->where('hostname_id', $hostnameId)->value('mp_shipping_grace_started_at');
+            return $v ? \Illuminate\Support\Carbon::parse($v) : null;
+        } catch (\Throwable $_) {
+            return null;
+        }
+    }
+
+    private static function setGrace(int $hostnameId, ?string $value): void
+    {
+        \Illuminate\Support\Facades\DB::connection('system')->table('clients')
+            ->where('hostname_id', $hostnameId)->update(['mp_shipping_grace_started_at' => $value]);
     }
 
     /** ¿Venció el plazo de gracia de esta tienda? (lo consulta el sync). */
@@ -73,8 +85,8 @@ class MarketplaceEnforceShipping extends Command
             }
 
             if ($confirmed) {
-                if (Cache::has(self::CACHE_PREFIX . $hostnameId)) {
-                    Cache::forget(self::CACHE_PREFIX . $hostnameId);
+                if (self::graceStartedAt((int) $hostnameId)) {
+                    if (!$dry) self::setGrace((int) $hostnameId, null);
                     $this->line("· {$fqdn}: ya confirmó envíos, plazo cerrado");
                 }
                 continue;
@@ -84,7 +96,7 @@ class MarketplaceEnforceShipping extends Command
             if (!$start) {
                 $this->info("· {$fqdn}: {$n} listings sin política de envío → primer aviso, {$graceDays} días de gracia");
                 if (!$dry) {
-                    Cache::put(self::CACHE_PREFIX . $hostnameId, now()->toDateTimeString(), now()->addDays(60));
+                    self::setGrace((int) $hostnameId, now()->toDateTimeString());
                     $notifier->storeShippingMissing($client, $contacts->resolve($client), (int) $n, $graceDays, null);
                 }
                 continue;
