@@ -255,7 +255,11 @@
     .mp-related__rail {
         display: grid;
         grid-auto-flow: column;
-        grid-auto-columns: minmax(200px, 1fr);
+        /* Ancho FIJO por tarjeta (2026-12-06): con `minmax(200px, 1fr)` una
+           sección de un solo producto («Completa tu compra») lo estiraba a todo
+           el ancho de la ficha. Las tarjetas se alinean a la izquierda. */
+        grid-auto-columns: 210px;
+        justify-content: start;
         gap: 14px;
         overflow-x: auto;
         /* El snap se enciende tras `load` (.is-snappy, script al final de la

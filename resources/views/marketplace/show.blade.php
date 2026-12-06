@@ -1281,7 +1281,8 @@
 </section>
 
 {{-- ═══════════════════════ RELACIONADOS ═══════════════════════ --}}
-@if(isset($boughtTogether) && $boughtTogether->isNotEmpty())
+{{-- Con un solo producto no es una sección: se veía suelta. --}}
+@if(isset($boughtTogether) && $boughtTogether->count() >= 2)
     <section class="mp-related" aria-label="Comprados juntos">
         <div class="mp-related__head">
             <h3 class="mp-related__title">Completa tu compra</h3>
