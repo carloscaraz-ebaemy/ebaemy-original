@@ -315,17 +315,38 @@
                      quita el srcset (con srcset el navegador ignora src). --}}
                 @php
                     $mpMainSrc    = $listing->image_url ? $listing->image_full_url : $mpHeroImage;
+                    $mpMainDetail = \App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_detail']);
                     $mpMainSrcset = collect([
                         [\App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_medium']), 512],
                         [\App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_mobile']), 640],
-                        [\App\Services\Marketplace\ImageVariantUrl::sibling($mpMainSrc, ['_detail']), 800],
+                        [$mpMainDetail, 800],
                     ])->filter(fn ($c) => $c[0] && $c[0] !== $mpMainSrc)
                       ->map(fn ($c) => $c[0] . ' ' . $c[1] . 'w')->values();
+                    // Con `_detail` (800 px) el original de 1200 se queda fuera
+                    // del srcset: un celular de densidad 3 pedia el original
+                    // (106 KB) para pintar 390 px CSS; 800 px le sobran y pesa
+                    // la mitad. Sin `_detail` (fotos viejas) sigue el original.
+                    if ($mpMainSrcset->isNotEmpty() && ! $mpMainDetail) {
+                        $mpMainSrcset->push($mpMainSrc . ' 1200w');
+                    }
+                    $mpMainSrcsetAttr = $mpMainSrcset->implode(', ');
+                    $mpMainSizes      = '(max-width: 900px) 100vw, 600px';
                 @endphp
+                {{-- Preload IDENTICO al <img> (href/srcset/sizes): es el LCP de la
+                     ficha y hasta hoy no se adelantaba; Lighthouse media 0,3-0,9 s
+                     de «Load Delay». Si difiere en algo, se baja dos veces. --}}
+                @push('preload')
+                    <link rel="preload" as="image" fetchpriority="high"
+                          href="{{ $mpMainSrc }}"
+                          @if($mpMainSrcsetAttr !== '')
+                              imagesrcset="{{ $mpMainSrcsetAttr }}"
+                              imagesizes="{{ $mpMainSizes }}"
+                          @endif>
+                @endpush
                 <img id="mpGalleryMain" src="{{ $mpMainSrc }}" alt="{{ $listing->title }}"
-                     @if($mpMainSrcset->isNotEmpty())
-                         srcset="{{ $mpMainSrcset->push($mpMainSrc . ' 1200w')->implode(', ') }}"
-                         sizes="(max-width: 900px) 100vw, 600px"
+                     @if($mpMainSrcsetAttr !== '')
+                         srcset="{{ $mpMainSrcsetAttr }}"
+                         sizes="{{ $mpMainSizes }}"
                      @endif
                      width="1080" height="1080" fetchpriority="high">
             @else
@@ -347,7 +368,9 @@
                             aria-label="Vista {{ $idx + 1 }}">
                         {{-- La miniatura (56-72 px) usa la _small; antes bajaba la _mp de
                              1080 px (~220 KB) en paralelo a la foto principal. --}}
-                        <img src="{{ \App\Services\Marketplace\ImageVariantUrl::sibling($thumbUrl, ['_small', '_medium']) ?: $thumbUrl }}" alt="" width="72" height="72" decoding="async" data-full-image="{{ $galleryFullUrls[$idx] ?? $thumbUrl }}">
+                        {{-- Las 3 primeras miniaturas estan en el primer pliegue:
+                             se piden ya; el resto espera (lazy). --}}
+                        <img src="{{ \App\Services\Marketplace\ImageVariantUrl::sibling($thumbUrl, ['_small', '_medium']) ?: $thumbUrl }}" alt="" width="72" height="72" decoding="async" loading="{{ $idx < 3 ? 'eager' : 'lazy' }}" data-full-image="{{ $galleryFullUrls[$idx] ?? $thumbUrl }}">
                     </button>
                     @if($idx === 0){!! $pvThumb !!}@endif
                 @endforeach

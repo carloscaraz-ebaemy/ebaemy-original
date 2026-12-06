@@ -640,9 +640,18 @@ class MarketplaceCheckoutController extends Controller
         $isStaff   = Auth::guard('admin')->check();
         $mktUser   = Auth::guard('marketplace')->user();
         $isMktOwner = $mktUser && $order->marketplace_user_id === $mktUser->id;
+        //   4) el enlace con token que va en el correo/WhatsApp
+        //      (MarketplaceOrder::publicUrl): 48 caracteres aleatorios, asi
+        //      que no se enumera; vale desde cualquier dispositivo.
+        $isTokenOwner = $order->acceptsToken($request->query('t'));
 
-        if (!$isOwner && !$isStaff && !$isMktOwner) {
+        if (!$isOwner && !$isStaff && !$isMktOwner && !$isTokenOwner) {
             abort(403);
+        }
+
+        // Quien entro por token puede seguir navegando sin el ?t= en esta sesion.
+        if ($isTokenOwner && !$isOwner) {
+            session()->put('mp_orders_placed', $allowedNumbers->push($number)->unique()->values()->all());
         }
 
         $itemsByStore = $order->items->groupBy('hostname_id');

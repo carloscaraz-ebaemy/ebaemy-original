@@ -41,7 +41,7 @@ class MarketplaceAbandonedOrderMail extends Mailable
             ->view('emails.marketplace_abandoned_order', [
                 'order'       => $this->order,
                 'items'       => $this->order->items,
-                'checkoutUrl' => url('/marketplace/order/' . $this->order->order_number),
+                'checkoutUrl' => $this->order->publicUrl(),
                 'isFinal'     => $this->order->reminder_count >= 1,
             ]);
     }

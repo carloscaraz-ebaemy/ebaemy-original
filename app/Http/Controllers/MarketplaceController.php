@@ -33,7 +33,8 @@ class MarketplaceController extends Controller
             }
         }
 
-        $q              = $request->input('q');
+        $q              = MarketplaceListing::cleanQuery($request->input('q'));
+        $q              = $q === '' ? null : $q;
         $category       = $request->input('category');
         $officialCatId  = $request->filled('official_category_id') ? (int) $request->input('official_category_id') : null;
         $sort           = $request->input('sort', 'relevance');
@@ -967,7 +968,7 @@ class MarketplaceController extends Controller
 
     public function searchSuggest(Request $request)
     {
-        $q = trim((string) $request->input('q', ''));
+        $q = MarketplaceListing::cleanQuery($request->input('q', ''));
 
         // Foco con input vacío → sugerencias populares + categorías.
         if (mb_strlen($q) < 2) {
@@ -2410,7 +2411,7 @@ class MarketplaceController extends Controller
         $sort     = $request->input('sort', 'relevance');
         $priceMin = $request->filled('price_min') ? max(0, (float) $request->input('price_min')) : null;
         $priceMax = $request->filled('price_max') ? max(0, (float) $request->input('price_max')) : null;
-        $q        = $request->input('q');
+        $q        = MarketplaceListing::cleanQuery($request->input('q')) ?: null;
         $catSlug  = $request->input('category');
 
         // Resolver categoría oficial seleccionada (filtro por full_slug). Acepta

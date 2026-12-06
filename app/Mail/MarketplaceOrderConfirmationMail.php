@@ -35,7 +35,7 @@ class MarketplaceOrderConfirmationMail extends Mailable
                 'order'        => $this->order,
                 'itemsByStore' => $this->order->items->groupBy('hostname_id'),
                 'subOrders'    => $this->order->tenantOrders->keyBy('hostname_id'),
-                'trackingUrl'  => url('/marketplace/order/' . $this->order->order_number),
+                'trackingUrl'  => $this->order->publicUrl(),
             ]);
     }
 }

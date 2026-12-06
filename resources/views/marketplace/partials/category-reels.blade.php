@@ -37,8 +37,9 @@
     @php $reelsDeferred = !empty($reelsDeferred); @endphp
     @unless($reelsDeferred)
         @include('marketplace.partials.listing-preload', [
-            'items'      => $reels->first()->items->take(6),
-            'withSrcset' => true,
+            'items'        => $reels->first()->items->take(6),
+            'withSrcset'   => true,
+            'preloadCount' => 3,
         ])
     @endunless
     @foreach($reels as $reel)

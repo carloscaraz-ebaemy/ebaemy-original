@@ -18,6 +18,28 @@ class MarketplaceOrder extends Model
 
     protected $table = 'marketplace_orders';
 
+    /**
+     * Enlace del comprador a su pedido, valido desde cualquier dispositivo.
+     *
+     * La confirmacion exigia la sesion del navegador que hizo el pedido
+     * (120 min, driver file): el enlace del correo daba 403 desde el celular
+     * o al dia siguiente, y 30 de 31 compradores son invitados sin cuenta.
+     * El `session_token` se generaba en el checkout y nadie lo usaba.
+     */
+    public function publicUrl(): string
+    {
+        $url = url('/marketplace/order/' . $this->order_number);
+        return $this->session_token ? $url . '?t=' . $this->session_token : $url;
+    }
+
+    /** ¿El token de la URL es el de este pedido? Comparacion en tiempo constante. */
+    public function acceptsToken(?string $token): bool
+    {
+        return is_string($token) && $token !== ''
+            && is_string($this->session_token) && $this->session_token !== ''
+            && hash_equals($this->session_token, $token);
+    }
+
     protected $fillable = [
         'order_number',
         'customer_name',

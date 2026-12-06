@@ -2,6 +2,12 @@
 
 @section('content')
 <div class="container-fluid py-3">
+    @if(session('success'))
+        <div class="alert alert-success py-2">{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger py-2">{{ session('error') }}</div>
+    @endif
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <a href="{{ route('system.marketplace_orders.index') }}" class="text-decoration-none small text-muted">← Pedidos multi-tienda</a>

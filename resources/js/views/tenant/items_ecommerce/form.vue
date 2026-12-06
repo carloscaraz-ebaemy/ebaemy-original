@@ -3182,7 +3182,21 @@ export default {
             this.$http.post(`/${this.resource}`, this.form)
                 .then(response => {
                     if (response.data.success) {
-                        this.$message.success(response.data.message)
+                        if (response.data.marketplace_blocked) {
+                            // Guardado si, publicado no: el padre abre Envios
+                            // (o avisa del cupo) y al confirmar vuelve a
+                            // encender el marketplace de este producto.
+                            this.form.marketplace_publishable = false
+                            this.$message.warning({ message: response.data.message, duration: 8000 })
+                            this.$emit('marketplace-blocked', {
+                                id: response.data.id,
+                                needs_shipping: !!response.data.needs_shipping,
+                                limit_reached: !!response.data.limit_reached,
+                                message: response.data.message,
+                            })
+                        } else {
+                            this.$message.success(response.data.message)
+                        }
                         if (this.external) {
                             this.$eventHub.$emit('reloadDataItems', response.data.id)
                         } else {

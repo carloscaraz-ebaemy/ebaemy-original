@@ -241,10 +241,35 @@ class MarketplaceListing extends Model
      *
      * @return array<int,string>
      */
+    /**
+     * Deja la consulta del comprador en UTF-8 valido y acotada.
+     *
+     * Un enlace viejo con «%F1» (ñ en Latin-1), un rastreador o un pegado
+     * desde Word traen bytes invalidos: `preg_split('/u')` devuelve `false`
+     * y `array_filter(false)` tumbaba el buscador y las sugerencias con un
+     * 500. Se usa en TODAS las entradas de `q` (indice, sugerencias, API).
+     */
+    public static function cleanQuery($q): string
+    {
+        $q = (string) ($q ?? '');
+        if ($q === '') return '';
+        if (!mb_check_encoding($q, 'UTF-8')) {
+            // Primero se intenta como Latin-1 (lo mas comun en enlaces viejos);
+            // si tampoco, se descartan los bytes invalidos.
+            $latin = @mb_convert_encoding($q, 'UTF-8', 'ISO-8859-1');
+            $q = ($latin !== false && mb_check_encoding($latin, 'UTF-8'))
+                ? $latin
+                : (string) mb_convert_encoding($q, 'UTF-8', 'UTF-8');
+        }
+        $q = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $q) ?? '';
+        return mb_substr(trim($q), 0, 120);
+    }
+
     public static function searchTokens(?string $q): array
     {
-        if (!$q) return [];
-        $q = trim(preg_replace('/\s+/', ' ', $q));
+        $q = self::cleanQuery($q);
+        if ($q === '') return [];
+        $q = trim(preg_replace('/\s+/u', ' ', $q) ?? '');
         if ($q === '') return [];
 
         // Medidas a su forma canonica ANTES de partir: «2,40 m», «2.40m» y
@@ -253,7 +278,7 @@ class MarketplaceListing extends Model
         $q = \App\Services\System\SearchMeasures::normalize($q);
 
         // Comas y barras separan palabras igual que el espacio: «polo,rojo».
-        $palabras = preg_split('/[\s,;\/]+/u', $q, -1, PREG_SPLIT_NO_EMPTY);
+        $palabras = preg_split('/[\s,;\/]+/u', $q, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         $tokens = array_values(array_filter(
             $palabras,

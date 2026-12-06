@@ -505,6 +505,7 @@
             <items-form
                 :showDialog.sync="showDialog"
                 :recordId="recordId"
+                @marketplace-blocked="onFormMarketplaceBlocked"
             ></items-form>
 
             <!-- <items-import :showDialog.sync="showImportDialog"></items-import> -->
@@ -1111,12 +1112,26 @@ export default {
                         // Recarga stats para reflejar el cambio sin refrescar la página
                         this.loadMarketplaceStats();
                     } else {
+                        // El servidor dijo no (sin código interno, cupo del plan,
+                        // producto no encontrado): el switch vuelve a su sitio.
+                        // Antes quedaba encendido y la tienda creía que publicó.
+                        if (row) row.marketplace_publishable = !value;
                         this.$message.error(response.data.message || 'No se pudo actualizar');
                     }
                 })
                 .catch(() => {
+                    if (row) row.marketplace_publishable = !value;
                     this.$message.error('Error al actualizar marketplace');
                 });
+        },
+        /**
+         * El formulario guardó el producto pero no pudo publicarlo: si faltan
+         * los envíos se abre esa ventana y, al guardarla, se publica el
+         * producto; si es el cupo, con el aviso basta.
+         */
+        onFormMarketplaceBlocked({ id, needs_shipping, message }) {
+            if (!needs_shipping) return;
+            this.askShipping(message, () => this.toggleMarketplace(true, id, null));
         },
         // Un clic: publicar / retirar este producto en Saga Falabella. El switch
         // ya está optimista (v-model); si el backend falla lo revertimos. Al

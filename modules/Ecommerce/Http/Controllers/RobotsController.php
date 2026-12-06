@@ -98,6 +98,12 @@ Disallow: /storage/uploads/
 # La imagen para compartir (og:image) vive aqui: sin este Allow, Facebook
 # respeta el Disallow y da «Imagen danada» al compartir ebaemy.com.
 Allow: /storage/uploads/system/
+# Desde 2026-12-03 las fotos de producto y los logos de tienda del
+# marketplace se sirven por ebaemy.com (CentralizeMarketplaceImages), tambien
+# la `image` del JSON-LD Product: sin estos Allow, Google no ve ninguna foto
+# en rich results ni en Imagenes.
+Allow: /storage/uploads/items/
+Allow: /storage/uploads/logos/
 Disallow: /seller/application/
 Disallow: /marketplace/gracias/
 

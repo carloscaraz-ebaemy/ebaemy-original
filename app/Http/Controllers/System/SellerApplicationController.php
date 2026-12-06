@@ -114,7 +114,13 @@ class SellerApplicationController extends Controller
 
         // Pre-check de duplicados ANTES de marcar approving — si hay RUC/email/
         // subdomain repetido, fallar rápido con 422 y mensaje claro.
-        $precheck = $this->service->precheckApproval($application, $options);
+        // Una ACTIVACIÓN es, por definición, de un client que ya existe: su RUC
+        // siempre está en `clients`, así que el precheck la rechazaba siempre
+        // («Ya existe un tenant con el RUC…») y ninguna activación se podía
+        // aprobar. El service ya bifurca por isActivationRequest() en approve().
+        $precheck = $application->isActivationRequest()
+            ? null
+            : $this->service->precheckApproval($application, $options);
         if ($precheck !== null) {
             return response()->json(['success' => false, 'message' => $precheck], 422);
         }

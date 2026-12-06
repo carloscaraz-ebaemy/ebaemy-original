@@ -104,11 +104,11 @@ class MarketplaceOrderController extends Controller
 
         $result = $this->dispatcher->dispatchOrder($order->refresh());
 
-        return [
+        return $this->respond([
             'success'  => true,
             'message'  => "Reintento ejecutado: {$result['success_count']} OK, {$result['failed_count']} fallaron.",
             'dispatch' => $result,
-        ];
+        ]);
     }
 
     /**
@@ -124,10 +124,10 @@ class MarketplaceOrderController extends Controller
             ->firstOrFail();
 
         if ($sub->status === 'dispatched' || $sub->status === 'delivered') {
-            return [
+            return $this->respond([
                 'success' => false,
                 'message' => 'Este subpedido ya está despachado.',
-            ];
+            ]);
         }
 
         $sub->update(['status' => 'pending']);
@@ -135,11 +135,11 @@ class MarketplaceOrderController extends Controller
         $order = $sub->marketplaceOrder;
         $result = $this->dispatcher->dispatchOrder($order);
 
-        return [
+        return $this->respond([
             'success'  => true,
             'message'  => 'Reintento subpedido ejecutado.',
             'dispatch' => $result,
-        ];
+        ]);
     }
 
     /**
@@ -159,9 +159,26 @@ class MarketplaceOrderController extends Controller
         $order->refresh();
         $order->recomputeStatus();
 
-        return [
+        return $this->respond([
             'success' => true,
             'message' => 'Pedido cancelado (subpedidos pendientes/fallidos marcados como cancelled).',
-        ];
+        ]);
+    }
+
+    /**
+     * El listado Vue llama por axios y espera JSON; el detalle Blade manda
+     * formularios normales y antes acababa en una pagina de JSON crudo sin
+     * volver al pedido. Misma accion, respuesta segun quien la pide.
+     */
+    private function respond(array $payload)
+    {
+        if (request()->expectsJson() || request()->ajax()) {
+            return $payload;
+        }
+
+        return redirect()->back()->with(
+            $payload['success'] ? 'success' : 'error',
+            $payload['message'] ?? ''
+        );
     }
 }

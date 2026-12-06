@@ -695,24 +695,31 @@ class ItemController extends Controller
         // Gate de cuota: si está activando marketplace en este save y no estaba
         // antes, validar contra el límite del plan. Excluye el propio item del
         // conteo para evitar bloquearse a sí mismo en re-saves.
+        // Si el gate (envios sin confirmar, cupo del plan) no deja publicar,
+        // el producto se GUARDA IGUAL con el marketplace apagado y la
+        // respuesta lo dice. Antes se devolvia el gate aqui mismo y la tienda
+        // perdia toda la edicion (precio, fotos, variantes) por un check.
         $mpEnablingNow = $item->marketplace_publishable
             && $item->mp_status === 'active'
             && !$mpPublishableBefore;
+        $mpBlocked = null;
         if ($mpEnablingNow && ($gate = $this->marketplaceShippingGate())) {
-            return $gate;
+            $mpBlocked = $gate;
         }
-        if ($mpEnablingNow) {
+        if ($mpEnablingNow && !$mpBlocked) {
             $quota = app(\App\Services\Tenant\MarketplaceQuotaService::class)
                 ->canPublish(1, $item->exists ? (int) $item->id : null);
 
             if (!$quota['allowed']) {
-                return [
-                    'success'       => false,
+                $mpBlocked = [
                     'message'       => $quota['reason'],
                     'limit_reached' => true,
                     'quota'         => $quota,
                 ];
             }
+        }
+        if ($mpBlocked) {
+            $item->marketplace_publishable = false;
         }
 
         $temp_path           = $request->input('temp_path');
@@ -1139,11 +1146,24 @@ class ItemController extends Controller
             }
         }
 
-        return [
+        $response = [
             'success' => true,
             'message' => ($id)?'Producto editado con éxito':'Producto registrado con éxito',
             'id' => $item->id
         ];
+        if ($mpBlocked) {
+            // El producto quedo guardado; lo que no se pudo fue publicarlo.
+            // `needs_shipping` / `limit_reached` los lee el formulario para
+            // abrir Envios o avisar del cupo; `marketplace_blocked` evita que
+            // el front lo confunda con un fallo del guardado.
+            $response = array_merge($response, $mpBlocked, [
+                'success'             => true,
+                'marketplace_blocked' => true,
+                'message'             => $response['message'] . '. No se publicó en ebaemy.com: ' . $mpBlocked['message'],
+            ]);
+        }
+
+        return $response;
     }
 
     public function visibleMassive(Request $request)

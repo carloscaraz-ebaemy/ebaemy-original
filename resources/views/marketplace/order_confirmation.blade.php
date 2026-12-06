@@ -74,6 +74,13 @@
                 Nº de pedido <b id="mpOrderNum">{{ $order->order_number }}</b>
                 <button type="button" onclick="(function(b){var t=document.getElementById('mpOrderNum').textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='Copiado ✓';setTimeout(function(){b.textContent='Copiar'},1500)}).catch(function(){})})(this)">Copiar</button>
             </div>
+            {{-- El enlace con token vuelve a esta pagina desde cualquier celular,
+                 sin cuenta y sin la sesion de este navegador. --}}
+            <p class="mp-ok-sub" style="margin-top:8px;font-size:13px">
+                Guarda este enlace para volver a tu pedido:
+                <a id="mpOrderLink" href="{{ $order->publicUrl() }}" style="word-break:break-all">{{ $order->publicUrl() }}</a>
+                <button type="button" onclick="(function(b){var t=document.getElementById('mpOrderLink').href;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='Copiado ✓';setTimeout(function(){b.textContent='Copiar enlace'},1500)}).catch(function(){})})(this)">Copiar enlace</button>
+            </p>
         </div>
     </section>
 

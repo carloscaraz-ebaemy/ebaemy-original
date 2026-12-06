@@ -1743,7 +1743,7 @@ if ($hostname) {
     // `Route::domain()` solo acepta uno. Ver EnsureMainDomain.
     Route::domain($app_url)->middleware([\App\Http\Middleware\EnsureMainDomain::class, \App\Http\Middleware\CentralizeMarketplaceImages::class])->group(function () {
         Route::get('login', 'System\LoginController@showLoginForm')->name('login');
-        Route::post('login', 'System\LoginController@login')->middleware('throttle:10,1');
+        Route::post('login', 'System\LoginController@login')->middleware('throttle:10,1,admin-login');
         Route::post('logout', 'System\LoginController@logout')->name('logout');
 
         // CSRF refresh para el dominio principal (SuperAdmin). El JS
@@ -1757,7 +1757,7 @@ if ($hostname) {
 
         // ── 2FA — verificación durante login (sin auth) ──────────────────────
         Route::get('2fa/verify',  'System\TwoFactorController@showVerify')->name('system.2fa.verify');
-        Route::post('2fa/verify', 'System\TwoFactorController@verify')->middleware('throttle:5,1');
+        Route::post('2fa/verify', 'System\TwoFactorController@verify')->middleware('throttle:5,1,mp.2fa.verify');
 
         // ── 2FA — setup y gestión (requiere auth admin) ──────────────────────
         Route::middleware(['auth:admin'])->group(function () {
@@ -1825,53 +1825,53 @@ if ($hostname) {
         // el orden de las ofertas por su afinidad y sus "vistos
         // recientemente". Ver MarketplaceController::personalization.
         Route::get('marketplace/personalizacion', 'MarketplaceController@personalization')
-             ->middleware('throttle:120,1')->name('marketplace.personalization');
+             ->middleware('throttle:120,1,marketplace.personalization')->name('marketplace.personalization');
         // Secciones de la vitrina del inicio que van bajo el pliegue
         // (carruseles 2-5, videos, ofertas): el inicio las pide al acercarse
         // con el scroll. Ver MarketplaceController::showcaseSection.
         Route::get('marketplace/_vitrina', 'MarketplaceController@showcaseSections')
-             ->middleware('throttle:180,1')->name('marketplace.showcase_sections');
+             ->middleware('throttle:180,1,marketplace.showcase_sections')->name('marketplace.showcase_sections');
         Route::get('marketplace/_vitrina/{seccion}', 'MarketplaceController@showcaseSection')
              ->where('seccion', 'reel-[0-9]+|videos|ofertas')
-             ->middleware('throttle:180,1')->name('marketplace.showcase_section');
+             ->middleware('throttle:180,1,marketplace.showcase_section')->name('marketplace.showcase_section');
         // El drawer «Categorías», pedido al primer toque (ver categoryMenu).
         Route::get('marketplace/_menu/categorias', 'MarketplaceController@categoryMenu')
-             ->middleware('throttle:120,1')->name('marketplace.category_menu');
+             ->middleware('throttle:120,1,marketplace.category_menu')->name('marketplace.category_menu');
         // Token CSRF fuera del HTML — lo que permite que las paginas del
         // marketplace sean identicas para todos los visitantes y por tanto
         // cacheables. Ver MarketplaceController::csrf.
         Route::get('marketplace/csrf', 'MarketplaceController@csrf')
-             ->middleware('throttle:60,1')->name('marketplace.csrf');
+             ->middleware('throttle:60,1,marketplace.csrf')->name('marketplace.csrf');
         // PWA — Web Push (suscripción del comprador). public-key es GET público.
         Route::get('marketplace/push/public-key',  'Marketplace\PushSubscriptionController@publicKey')->name('marketplace.push.key');
         Route::post('marketplace/push/subscribe',  'Marketplace\PushSubscriptionController@subscribe')
-             ->middleware('throttle:30,1')->name('marketplace.push.subscribe');
+             ->middleware('throttle:30,1,marketplace.push.subscribe')->name('marketplace.push.subscribe');
         Route::post('marketplace/push/unsubscribe','Marketplace\PushSubscriptionController@unsubscribe')
-             ->middleware('throttle:30,1')->name('marketplace.push.unsubscribe');
+             ->middleware('throttle:30,1,marketplace.push.unsubscribe')->name('marketplace.push.unsubscribe');
         // Consentimiento de cookies de medición. Hasta que esto devuelva
         // 'granted' el partial de tracking no carga ningún píxel.
         Route::post('marketplace/ads/consent', 'Marketplace\AdsTrackingController@consent')
-             ->middleware('throttle:30,1')->name('marketplace.ads.consent');
+             ->middleware('throttle:30,1,marketplace.ads.consent')->name('marketplace.ads.consent');
         // Autocomplete del search bar — devuelve JSON con top 8 listings que
         // matchean el query (título / category_name / tenant_name). Throttle
         // alto porque el front-end dispara con cada keystroke (300ms debounce).
         Route::get('marketplace/api/search-suggest',    'MarketplaceController@searchSuggest')
-             ->middleware('throttle:120,1')->name('marketplace.search.suggest');
+             ->middleware('throttle:120,1,marketplace.search.suggest')->name('marketplace.search.suggest');
         // Asistente de compras (chat con Claude). Cada mensaje es una llamada
         // de pago a la API: throttle bajo por IP. Ver Marketplace\AssistantController.
         Route::get('marketplace/asistente/estado',      'Marketplace\AssistantController@status')
-             ->middleware('throttle:60,1')->name('marketplace.assistant.status');
+             ->middleware('throttle:60,1,marketplace.assistant.status')->name('marketplace.assistant.status');
         Route::post('marketplace/asistente',            'Marketplace\AssistantController@message')
-             ->middleware('throttle:12,1')->name('marketplace.assistant.message');
+             ->middleware('throttle:12,1,marketplace.assistant.message')->name('marketplace.assistant.message');
         Route::post('marketplace/asistente/opinion',    'Marketplace\AssistantController@feedback')
-             ->middleware('throttle:30,1')->name('marketplace.assistant.feedback');
+             ->middleware('throttle:30,1,marketplace.assistant.feedback')->name('marketplace.assistant.feedback');
         Route::post('marketplace/asistente/evento',     'Marketplace\AssistantController@event')
-             ->middleware('throttle:60,1')->name('marketplace.assistant.event');
+             ->middleware('throttle:60,1,marketplace.assistant.event')->name('marketplace.assistant.event');
         Route::get('marketplace/asistente/historial',   'Marketplace\AssistantController@history')
-             ->middleware('throttle:30,1')->name('marketplace.assistant.history');
+             ->middleware('throttle:30,1,marketplace.assistant.history')->name('marketplace.assistant.history');
         // Autocompletado DNI/RUC en el checkout → nombre/razón social + ubigeo.
         Route::get('marketplace/api/lookup-document',   'MarketplaceController@lookupDocument')
-             ->middleware('throttle:30,1')->name('marketplace.lookup.document');
+             ->middleware('throttle:30,1,marketplace.lookup.document')->name('marketplace.lookup.document');
         // URL canónica de categoría oficial (Fase D). fullSlug puede contener slashes (p.ej. hogar/muebles/sillas).
         Route::get('marketplace/c/{fullSlug}',          'MarketplaceController@categoryOfficial')
              ->where('fullSlug', '[a-z0-9\-/]+')
@@ -1903,10 +1903,10 @@ if ($hostname) {
              ->middleware('mp.attribution')->name('marketplace.item');
         Route::get('marketplace/go/{slug}',       'MarketplaceController@go')->name('marketplace.go');
         Route::post('marketplace/item/{slug}/solicitar', 'MarketplaceController@lead')
-             ->middleware('throttle:10,1')
+             ->middleware('throttle:10,1,marketplace.lead')
              ->name('marketplace.lead');
         Route::post('marketplace/item/{slug}/review', 'MarketplaceController@review')
-             ->middleware('throttle:5,1')
+             ->middleware('throttle:5,1,marketplace.review')
              ->name('marketplace.review');
         Route::get('marketplace/gracias/{slug}',  'MarketplaceController@thanks')->name('marketplace.thanks');
         // ─── Páginas legales / informativas del marketplace ──────────────────
@@ -1922,21 +1922,21 @@ if ($hostname) {
         Route::get('marketplace/login',                   'MarketplaceAuthController@showLogin')->name('marketplace.login');
         // Magic link (passwordless): rapido para usuarios nuevos.
         Route::post('marketplace/auth/request',           'MarketplaceAuthController@requestLink')
-             ->middleware('throttle:10,1')->name('marketplace.auth.request');
+             ->middleware('throttle:10,1,marketplace.auth.request')->name('marketplace.auth.request');
         Route::get('marketplace/auth/code',               'MarketplaceAuthController@showCodeForm')->name('marketplace.auth.code_form');
         Route::post('marketplace/auth/verify-code',       'MarketplaceAuthController@verifyCode')
-             ->middleware('throttle:20,1')->name('marketplace.auth.verify_code');
+             ->middleware('throttle:20,1,marketplace.auth.verify_code')->name('marketplace.auth.verify_code');
         Route::get('marketplace/auth/verify',             'MarketplaceAuthController@verifyToken')->name('marketplace.auth.verify');
         // Login con password: para usuarios recurrentes.
         Route::post('marketplace/auth/login',             'MarketplaceAuthController@loginPassword')
-             ->middleware('throttle:10,1')->name('marketplace.auth.login_password');
+             ->middleware('throttle:10,1,marketplace.auth.login_password')->name('marketplace.auth.login_password');
         // Login con Google (OAuth 2.0).
         Route::get('marketplace/auth/google',             'MarketplaceAuthController@googleRedirect')->name('marketplace.auth.google');
         Route::get('marketplace/auth/google/callback',    'MarketplaceAuthController@googleCallback')->name('marketplace.auth.google_callback');
         // Registro con form completo (alternativa al magic link).
         Route::get('marketplace/register',                'MarketplaceAuthController@showRegister')->name('marketplace.register');
         Route::post('marketplace/register',               'MarketplaceAuthController@register')
-             ->middleware('throttle:5,1')->name('marketplace.auth.register');
+             ->middleware('throttle:5,1,marketplace.auth.register')->name('marketplace.auth.register');
         Route::post('marketplace/auth/logout',            'MarketplaceAuthController@logout')->name('marketplace.auth.logout');
         Route::get('marketplace/account',                 'MarketplaceAuthController@account')->name('marketplace.account');
         Route::get('marketplace/account/orders',          'MarketplaceAuthController@accountOrders')->name('marketplace.account.orders');
@@ -1944,13 +1944,13 @@ if ($hostname) {
         Route::get('marketplace/account/coupons/count',   'MarketplaceAuthController@accountCouponsCount')->name('marketplace.account.coupons.count');
         Route::get('marketplace/account/settings',        'MarketplaceAuthController@settings')->name('marketplace.account.settings');
         Route::post('marketplace/account/settings',       'MarketplaceAuthController@saveSettings')
-             ->middleware('throttle:10,1')->name('marketplace.account.settings_save');
+             ->middleware('throttle:10,1,marketplace.account.settings_save')->name('marketplace.account.settings_save');
 
         // ─── Favoritos / wishlist (session-based, sin login obligatorio) ─────
         Route::get('marketplace/favoritos',       'MarketplaceController@favorites')->name('marketplace.favorites');
         Route::get('marketplace/favorites/json',  'MarketplaceController@favoritesJson')->name('marketplace.favorites.json');
         Route::post('marketplace/favorites/toggle','MarketplaceController@favoritesToggle')
-             ->middleware('throttle:60,1')->name('marketplace.favorites.toggle');
+             ->middleware('throttle:60,1,marketplace.favorites.toggle')->name('marketplace.favorites.toggle');
 
         Route::get('sitemap-marketplace.xml',     'MarketplaceController@sitemap')->name('marketplace.sitemap');
         Route::get('robots.txt',                  'MarketplaceController@robots')->name('marketplace.robots');
@@ -1963,9 +1963,9 @@ if ($hostname) {
         Route::get('marketplace/cart/json',        'MarketplaceCartController@summary')->name('marketplace.cart.json');
         Route::get('marketplace/cart/mini',        'MarketplaceCartController@mini')->name('marketplace.cart.mini');
         Route::post('marketplace/cart',            'MarketplaceCartController@add')
-             ->middleware('throttle:60,1')->name('marketplace.cart.add');
+             ->middleware('throttle:60,1,marketplace.cart.add')->name('marketplace.cart.add');
         Route::post('marketplace/cart/bulk-add',   'MarketplaceCartController@bulkAdd')
-             ->middleware('throttle:20,1')->name('marketplace.cart.bulk_add');
+             ->middleware('throttle:20,1,marketplace.cart.bulk_add')->name('marketplace.cart.bulk_add');
         Route::patch('marketplace/cart/{listing}', 'MarketplaceCartController@update')
              ->where('listing', '[0-9]+(-[0-9]+)?')->name('marketplace.cart.update');
         Route::delete('marketplace/cart/{listing}','MarketplaceCartController@destroy')
@@ -1974,7 +1974,7 @@ if ($hostname) {
 
         // ─── Checkout multi-tienda ───────────────────────────────────────────
         Route::get('marketplace/checkout',         'MarketplaceCheckoutController@show')
-             ->middleware('throttle:30,1')->name('marketplace.checkout');
+             ->middleware('throttle:30,1,marketplace.checkout')->name('marketplace.checkout');
         // El 3.er parámetro da al límite su PROPIO contador: sin él, Laravel
         // usa uno solo por IP para todas las rutas con throttle (cupones,
         // buscador, carruseles…) y el envío del pedido daba 429 a quien
@@ -1985,7 +1985,7 @@ if ($hostname) {
         // Crea/actualiza una MarketingContact con consent_marketing=true.
         // Throttle 10/min por IP para evitar abuso.
         Route::post('marketplace/newsletter',     'MarketplaceController@newsletterSubscribe')
-             ->middleware('throttle:10,1')->name('marketplace.newsletter');
+             ->middleware('throttle:10,1,marketplace.newsletter')->name('marketplace.newsletter');
 
         // Validación AJAX de cupones por tienda — el cliente ingresa código,
         // el endpoint switchea al tenant correspondiente y corre PromotionEngine
@@ -1996,25 +1996,25 @@ if ($hostname) {
         Route::get('marketplace/checkout/oficinas', 'MarketplaceCheckoutController@agencyOffices')
              ->middleware('throttle:60,1,mp-checkout-offices')->name('marketplace.checkout.offices');
         Route::post('marketplace/checkout/coupon', 'MarketplaceCheckoutController@validateCoupon')
-             ->middleware('throttle:20,1')->name('marketplace.checkout.coupon');
+             ->middleware('throttle:20,1,marketplace.checkout.coupon')->name('marketplace.checkout.coupon');
         Route::delete('marketplace/checkout/coupon/{hostnameId}', 'MarketplaceCheckoutController@removeCoupon')
-             ->middleware('throttle:30,1')->whereNumber('hostnameId')->name('marketplace.checkout.coupon.remove');
+             ->middleware('throttle:30,1,marketplace.checkout.coupon.remove')->whereNumber('hostnameId')->name('marketplace.checkout.coupon.remove');
         Route::get('marketplace/order/{number}',   'MarketplaceCheckoutController@confirmation')
-             ->middleware('throttle:30,1')
+             ->middleware('throttle:30,1,marketplace.order.confirmation')
              ->where('number', 'MP-[A-Z0-9\-]+')->name('marketplace.order.confirmation');
 
         // ─── MercadoPago: return + webhook + retry ───────────────────────────
         // Return: MP redirige aquí tras pago (success/failure/pending).
         Route::get('marketplace/payment/return',   'MarketplaceCheckoutController@paymentReturn')
-             ->middleware('throttle:30,1')->name('marketplace.payment.return');
+             ->middleware('throttle:30,1,marketplace.payment.return')->name('marketplace.payment.return');
         // Webhook: MP envía notificación POST cuando el estado del pago cambia.
         // Sin throttle agresivo — MP reenvía si falla; pero limitamos para
         // evitar spam si alguien descubre la URL.
         Route::post('marketplace/payment/webhook', 'MarketplaceCheckoutController@paymentWebhook')
-             ->middleware('throttle:60,1')->name('marketplace.payment.webhook');
+             ->middleware('throttle:60,1,marketplace.payment.webhook')->name('marketplace.payment.webhook');
         // Retry: el cliente puede reintentar pago si cerró la pestaña.
         Route::get('marketplace/payment/{number}/retry', 'MarketplaceCheckoutController@paymentRetry')
-             ->middleware('throttle:10,1')
+             ->middleware('throttle:10,1,marketplace.payment.retry')
              ->where('number', 'MP-[A-Z0-9\-]+')->name('marketplace.payment.retry');
 
         // ─── Onboarding de sellers (captación pública) ───────────────────────
@@ -2029,7 +2029,7 @@ if ($hostname) {
         Route::get('seller', 'SellerLandingController@show')->name('seller.landing');
         Route::get('seller/access',  'SellerLandingController@access')->name('seller.access');
         Route::post('seller/access', 'SellerLandingController@accessGo')
-             ->middleware('throttle:20,1')->name('seller.access.go');
+             ->middleware('throttle:20,1,seller.access.go')->name('seller.access.go');
         Route::get('seller/register', 'SellerRegistrationController@create')->name('seller.register');
         Route::post('seller/register', 'SellerRegistrationController@store')
              // 5 intentos / 60min era demasiado restrictivo — sellers
@@ -2037,22 +2037,22 @@ if ($hostname) {
              // logo invalido) se bloqueaban antes de poder completar.
              // Subimos a 20/30min: suficiente para retries normales,
              // sigue protegiendo de spam masivo.
-             ->middleware('throttle:20,30')
+             ->middleware('throttle:20,30,seller.register.store')
              ->name('seller.register.store');
         Route::get('seller/register/validate-ruc', 'SellerRegistrationController@validateRuc')
-             ->middleware('throttle:30,1')
+             ->middleware('throttle:30,1,seller.register.validate_ruc')
              ->name('seller.register.validate_ruc');
         Route::get('seller/register/check-subdomain', 'SellerRegistrationController@checkSubdomain')
-             ->middleware('throttle:30,1')
+             ->middleware('throttle:30,1,seller.register.check_subdomain')
              ->name('seller.register.check_subdomain');
         Route::post('seller/upload-logo', 'SellerRegistrationController@uploadLogo')
-             ->middleware('throttle:6,60')
+             ->middleware('throttle:6,60,seller.upload_logo')
              ->name('seller.upload_logo');
         Route::get('seller/application/{token}', 'SellerApplicationStatusController@show')
              ->where('token', '[A-Za-z0-9]+')
              ->name('seller.application.status');
         Route::post('seller/application/resend', 'SellerRegistrationController@resendTracking')
-             ->middleware('throttle:3,60')
+             ->middleware('throttle:3,60,seller.application.resend')
              ->name('seller.application.resend');
 
         // Solicitud de ACTIVACIÓN de tienda virtual para tenants existentes
@@ -2060,7 +2060,7 @@ if ($hostname) {
         Route::get('seller/request-activation', 'SellerRegistrationController@createActivation')
              ->name('seller.request_activation');
         Route::post('seller/request-activation', 'SellerRegistrationController@storeActivation')
-             ->middleware('throttle:5,60')
+             ->middleware('throttle:5,60,seller.request_activation.store')
              ->name('seller.request_activation.store');
 
         // Aliases SEO/marketing — todas redirigen 301 a /seller para no
@@ -2094,7 +2094,7 @@ if ($hostname) {
         // ─── Webhook de Shalom (cambios de estado de guías) ──────────────────
         // Firmado con HMAC (X-Shalom-Signature); ver ShalomWebhookController.
         Route::post('webhooks/shalom', 'System\ShalomWebhookController@handle')
-             ->middleware('throttle:300,1')->name('shalom.webhook');
+             ->middleware('throttle:300,1,shalom.webhook')->name('shalom.webhook');
 
         // Root del central: SIEMPRE redirige al marketplace público.
         // El SuperAdmin puede acceder a su dashboard manualmente vía

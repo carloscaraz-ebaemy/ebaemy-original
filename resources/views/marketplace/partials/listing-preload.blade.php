@@ -26,6 +26,11 @@
 --}}
 @php
     $plWithSrcset = $withSrcset ?? false;
+    // Cuantas tarjetas se adelantan. Lighthouse (2026-12-05) midio como LCP
+    // la 2.ª/3.ª tarjeta del primer carrusel (la mas grande pintada), no la
+    // primera: precargar solo una dejaba 1,0-1,2 s de «Load Delay». Los
+    // carruseles piden 3; la rejilla sigue con 1.
+    $plCount = max(1, (int) ($preloadCount ?? 1));
 
     // Pagina 2 en adelante y las tandas del scroll infinito no pintan el
     // primer pliegue: adelantar ahi solo roba ancho de banda a lo que si se ve.
@@ -35,6 +40,7 @@
 
     $plOrigins = [];
     $plLcp     = null;
+    $plLcps    = [];
 
     // OJO con `collect($items)`: si $items es un paginador, Collection le
     // llama a toArray() —es Arrayable— y lo que llega es el sobre entero,
@@ -56,7 +62,7 @@
     foreach (($plPage1 && is_iterable($items ?? null)) ? $items : [] as $plItem) {
         // Solo las primeras: mas abajo ya no hay primer pliegue que adelantar,
         // y cada conexion abierta de mas tambien cuesta.
-        if ($plVistos >= 6 || (count($plOrigins) >= 4 && $plLcp)) {
+        if ($plVistos >= 6 || (count($plOrigins) >= 4 && count($plLcps) >= $plCount)) {
             break;
         }
         $plVistos++;
@@ -82,9 +88,10 @@
 
         $plSrc = $plThumb ?: $plPrimary;
 
-        if ($plLcp === null) {
-            $plLcp = ['src' => $plSrc, 'thumb' => $plThumb, 'primary' => $plPrimary];
+        if (count($plLcps) < $plCount) {
+            $plLcps[] = ['src' => $plSrc, 'thumb' => $plThumb, 'primary' => $plPrimary];
         }
+        $plLcp = $plLcps[0] ?? null;
 
         $plScheme = parse_url($plSrc, PHP_URL_SCHEME);
         $plHost   = parse_url($plSrc, PHP_URL_HOST);
@@ -100,12 +107,12 @@
              OTRA conexión; con el atributo se abría una que las fotos no usaban. --}}
         <link rel="preconnect" href="{{ $plOrigin }}">
     @endforeach
-    @if($plLcp)
+    @foreach($plLcps as $plLcp)
         <link rel="preload" as="image" fetchpriority="high"
               href="{{ $plLcp['src'] }}"
               @if($plWithSrcset && $plLcp['thumb'])
                   imagesrcset="{{ $plLcp['thumb'] }} 512w, {{ $plLcp['primary'] }} 1080w"
                   imagesizes="(max-width: 640px) 48vw, 260px"
               @endif>
-    @endif
+    @endforeach
 @endpush
