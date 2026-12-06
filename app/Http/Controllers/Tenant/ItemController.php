@@ -2381,17 +2381,22 @@ class ItemController extends Controller
     }
 
     /**
-     * Pedidos en línea sin atender: estado «Por confirmar» (1) de los canales
-     * tienda virtual y marketplace. La auditoría del 2026-12-05 encontró 10
+     * Pedidos sin atender: estado «Por confirmar» (1) de cualquier canal salvo
+     * Punto de venta. La auditoría del 2026-12-05 encontró 10
      * pedidos del marketplace esperando entre 39 y 227 días sin que nadie se
      * enterara: el aviso vive en Tienda virtual, que es donde la tienda entra.
      */
     public function pendingOrders()
     {
         try {
+            // Todos los canales menos Punto de venta (ahí el pedido se cobra en
+            // el acto): un pedido de WhatsApp o del registro de envíos «Por
+            // confirmar» también es un cliente esperando.
             $q = \App\Models\Tenant\Order::query()
                 ->where('status_order_id', 1)
-                ->whereHas('channel', fn ($c) => $c->whereIn('type', ['ecommerce', 'marketplace']));
+                ->where(function ($w) {
+                    $w->whereDoesntHave('channel', fn ($c) => $c->where('type', 'pos'));
+                });
 
             $total = (clone $q)->count();
             if ($total === 0) {
@@ -2409,7 +2414,7 @@ class ItemController extends Controller
                     'customer' => \Illuminate\Support\Str::limit((string) ($o->customer['apellidos_y_nombres_o_razon_social'] ?? 'Cliente'), 28),
                     'total'    => (float) $o->total,
                     'days'     => (int) now()->diffInDays($o->created_at),
-                    'channel'  => optional($o->channel)->type === 'marketplace' ? 'Marketplace' : 'Tienda',
+                    'channel'  => (string) (optional($o->channel)->name ?: 'Pedido'),
                 ])->values(),
             ];
         } catch (\Throwable $e) {
