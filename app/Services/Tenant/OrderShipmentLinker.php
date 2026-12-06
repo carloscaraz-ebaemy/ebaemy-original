@@ -166,7 +166,11 @@ class OrderShipmentLinker
             $office = $dest['agency_office'] ?? null;
             if ($type === ShippingRequest::DELIVERY_AGENCIA && !empty($office['id'])) {
                 $over['shipping_agency'] = 'Shalom';
-                $over['reference'] = $office['name'] ?? ($over['reference'] ?? null);
+                // La oficina va primero, pero sin perder la nota del comprador.
+                $over['reference'] = mb_substr(trim(implode(' · ', array_filter([
+                    $office['name'] ?? null,
+                    $over['reference'] ?? null,
+                ])), ' ·'), 0, 255) ?: null;
                 if (ShippingRequest::hasAgencyOffice()) {
                     $over['agency_office_id']      = (int) $office['id'];
                     $over['agency_office_name']    = $office['name'] ?? null;
