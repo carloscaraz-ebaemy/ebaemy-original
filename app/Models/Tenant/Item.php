@@ -1533,6 +1533,64 @@ class Item extends ModelTenant
         return self::$variantSummaryMap;
     }
 
+    /**
+     * Lo que le falta a la ficha para que el producto se venda en línea. Solo
+     * las tres cosas que deciden si se MUESTRA, no la calidad del dato:
+     *   - image:       sin foto (ni propia ni de una variante) el marketplace lo oculta.
+     *   - description: con menos de 120 caracteres Google lo deja «rastreado, sin
+     *                  indexar» (Search Console 2026-11-29). Mismo criterio que
+     *                  ItemController::sinDescripcionSql() y el chip «Sin descripción».
+     *   - mp_category: publicado en el marketplace sin categoría oficial no sale
+     *                  en su categoría ni en el buscador por categoría.
+     * Devuelve claves, no textos: el front pone la etiqueta.
+     */
+    public function fichaFaltan(): array
+    {
+        $faltan = [];
+
+        $sinFotoPropia = empty($this->image) || $this->image === 'imagen-no-disponible.jpg';
+        if ($sinFotoPropia && !($this->has_variants && isset(self::resolveVariantImageItemIds()[$this->id]))) {
+            $faltan[] = 'image';
+        }
+
+        $texto = trim(html_entity_decode(strip_tags((string) ($this->mp_notes ?? '')), ENT_QUOTES, 'UTF-8'));
+        $texto = preg_replace('/\s+/u', ' ', $texto);
+        if ($texto === '') {
+            $legacy = trim((string) ($this->name ?? ''));
+            $titulo = trim((string) ($this->description ?? ''));
+            if ($legacy !== '' && mb_strtolower($legacy) !== mb_strtolower($titulo)) {
+                $texto = $legacy;
+            }
+        }
+        if (mb_strlen($texto) < 120) {
+            $faltan[] = 'description';
+        }
+
+        if ($this->marketplace_publishable && empty($this->marketplace_category_id)) {
+            $faltan[] = 'mp_category';
+        }
+
+        return $faltan;
+    }
+
+    /** item_id => true de los productos con alguna variante activa con foto propia (una consulta por petición). */
+    protected static ?array $variantImageItemIds = null;
+
+    public static function resolveVariantImageItemIds(): array
+    {
+        if (self::$variantImageItemIds === null) {
+            try {
+                self::$variantImageItemIds = \DB::connection('tenant')->table('item_variants')
+                    ->whereNotNull('image')->where('image', '<>', '')
+                    ->where('image', '<>', 'imagen-no-disponible.jpg')
+                    ->distinct()->pluck('item_id')->flip()->all();
+            } catch (\Throwable $e) {
+                self::$variantImageItemIds = [];
+            }
+        }
+        return self::$variantImageItemIds;
+    }
+
     public function getCollectionData(Configuration $configuration = null, $isRestaurant = false){
         if(empty($configuration)){
             $configuration =  Configuration::first();
@@ -1707,6 +1765,9 @@ class Item extends ModelTenant
                     'count' => 0, 'price_min' => null, 'price_max' => null, 'stock' => 0,
                 ])
                 : null,
+            // Qué le falta a la ficha para venderse en línea (sello ámbar en
+            // la tabla; vacío = nada que avisar). Ver fichaFaltan().
+            'ficha_faltan' => $this->fichaFaltan(),
             // Marketplace central (ebaemy.com) — toggle + precio alterno
             'marketplace_publishable' => (bool) ($this->marketplace_publishable ?? false),
             'mp_price'   => $this->mp_price,

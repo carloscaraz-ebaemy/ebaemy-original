@@ -456,6 +456,14 @@
                         </td>
                         <td>
                             {{ row.description }}
+                            <!-- Sello «ficha incompleta»: solo aparece si falta algo que
+                                 impide venderse en línea (foto, descripción, categoría MP).
+                                 Al tocarlo abre el producto. -->
+                            <span v-if="row.ficha_faltan && row.ficha_faltan.length" class="fi-badges">
+                                <a v-for="f in row.ficha_faltan" :key="f" href="#" class="fi-badge"
+                                   :title="fichaFaltaTitulo(f)"
+                                   @click.prevent="clickCreate(row.id)">{{ fichaFaltaTexto(f) }}</a>
+                            </span>
                             <!-- La etiqueta pasa a ser el disparador: antes decía
                                  "Variantes" y no llevaba a ningún sitio, porque el
                                  listado no recibía ninguna. Ahora resume y despliega. -->
@@ -912,6 +920,11 @@
 }
 
 /* ── Variantes en el listado ─────────────────────────────────────────── */
+/* ── Sello «ficha incompleta» ── */
+.fi-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.fi-badge { display: inline-block; font-size: 10.5px; font-weight: 600; line-height: 1; padding: 3px 7px; border-radius: 999px;
+            background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; text-decoration: none; white-space: nowrap; }
+.fi-badge:hover { background: #fef3c7; color: #78350f; text-decoration: none; }
 .it-variants-toggle {
     display: inline-flex; align-items: center; gap: 4px;
     margin-left: 6px; vertical-align: middle;
@@ -1611,6 +1624,17 @@ export default {
                     this.$message.error(msg)
                 })
             }).catch(() => {})
+        },
+        // Sello «ficha incompleta» (claves que manda Item::fichaFaltan()).
+        fichaFaltaTexto(f) {
+            return { image: 'Sin foto', description: 'Sin descripción', mp_category: 'Sin categoría MP' }[f] || f
+        },
+        fichaFaltaTitulo(f) {
+            return {
+                image: 'Sin foto el marketplace no muestra el producto. Toca para subirla.',
+                description: 'Con menos de 120 caracteres Google casi nunca lo muestra. Toca para escribirla o pedir un borrador.',
+                mp_category: 'Sin categoría del marketplace no sale en su categoría ni en el buscador. Toca para elegirla.',
+            }[f] || ''
         },
         clickCreate(recordId = null) {
             this.recordId = recordId;
