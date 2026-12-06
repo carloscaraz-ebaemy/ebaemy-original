@@ -1975,8 +1975,12 @@ if ($hostname) {
         // ─── Checkout multi-tienda ───────────────────────────────────────────
         Route::get('marketplace/checkout',         'MarketplaceCheckoutController@show')
              ->middleware('throttle:30,1')->name('marketplace.checkout');
+        // El 3.er parámetro da al límite su PROPIO contador: sin él, Laravel
+        // usa uno solo por IP para todas las rutas con throttle (cupones,
+        // buscador, carruseles…) y el envío del pedido daba 429 a quien
+        // había navegado un poco (encontrado en una prueba, 2026-12-05).
         Route::post('marketplace/checkout',        'MarketplaceCheckoutController@store')
-             ->middleware('throttle:6,1')->name('marketplace.checkout.store');
+             ->middleware('throttle:6,1,mp-checkout-store')->name('marketplace.checkout.store');
         // Newsletter público del marketplace — captura de leads opt-in.
         // Crea/actualiza una MarketingContact con consent_marketing=true.
         // Throttle 10/min por IP para evitar abuso.
@@ -1990,7 +1994,7 @@ if ($hostname) {
         // de códigos.
         // Oficinas de la agencia en la ciudad elegida (entrega en provincia).
         Route::get('marketplace/checkout/oficinas', 'MarketplaceCheckoutController@agencyOffices')
-             ->middleware('throttle:60,1')->name('marketplace.checkout.offices');
+             ->middleware('throttle:60,1,mp-checkout-offices')->name('marketplace.checkout.offices');
         Route::post('marketplace/checkout/coupon', 'MarketplaceCheckoutController@validateCoupon')
              ->middleware('throttle:20,1')->name('marketplace.checkout.coupon');
         Route::delete('marketplace/checkout/coupon/{hostnameId}', 'MarketplaceCheckoutController@removeCoupon')
