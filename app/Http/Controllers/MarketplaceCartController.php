@@ -76,12 +76,13 @@ class MarketplaceCartController extends Controller
                 ->orderByDesc('is_on_offer')
                 ->orderByDesc('view_count')
                 ->limit($n)
-                ->get(['id', 'slug', 'title', 'price', 'image_url', 'thumb_image_url', 'is_on_offer', 'original_price'])
+                ->get(['id', 'slug', 'title', 'price', 'mp_price', 'image_url', 'thumb_image_url', 'is_on_offer', 'original_price'])
+                // display_price = el que se ve en el marketplace (mp_price si lo hay).
                 ->map(fn ($l) => [
                     'slug'  => $l->slug,
                     'title' => $l->title,
-                    'price' => (float) $l->price,
-                    'old'   => $l->is_on_offer && (float) $l->original_price > (float) $l->price ? (float) $l->original_price : null,
+                    'price' => (float) $l->display_price,
+                    'old'   => $l->is_on_offer && (float) $l->original_price > (float) $l->display_price ? (float) $l->original_price : null,
                     'image' => \App\Services\Marketplace\ImageVariantUrl::sibling($l->thumb_image_url ?: $l->image_url, ['_medium', '_small'])
                                ?: ($l->thumb_image_url ?: $l->image_url),
                     'url'   => route('marketplace.item', $l->slug),
