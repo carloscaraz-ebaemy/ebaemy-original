@@ -30,6 +30,12 @@ class Kernel extends HttpKernel
      */
     protected $middlewareGroups = [
         'web' => [
+            // Va PRIMERO a propósito: las cookies de sesión y XSRF las añaden
+            // StartSession/VerifyCsrfToken más adentro, y para que una página
+            // pública del marketplace sea cacheable hay que quitarlas cuando
+            // la respuesta ya las trae. Solo actúa en rutas marcadas con el
+            // alias `mp.cache` (ver MarketplacePublicCache).
+            \App\Http\Middleware\MarketplacePublicCache::class,
             \App\Http\Middleware\EncryptCookies::class,
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
@@ -71,6 +77,8 @@ class Kernel extends HttpKernel
         // Va sólo en las rutas públicas del marketplace que son destino de
         // anuncios — no en el grupo web, que lo pagarían también los tenants.
         'mp.attribution' => \App\Http\Middleware\CaptureMarketplaceAttribution::class,
+        // HTML público del marketplace cacheable para anónimos (fase 3, 2026-12-06).
+        'mp.cache'       => \App\Http\Middleware\MarketplacePublicCache::class,
         'auth' => \App\Http\Middleware\Authenticate::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'bindings' => \Illuminate\Routing\Middleware\SubstituteBindings::class,

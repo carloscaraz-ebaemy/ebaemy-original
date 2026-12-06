@@ -812,6 +812,17 @@ class MarketplaceController extends Controller
     {
         $excluir = $request->filled('excluir') ? (int) $request->input('excluir') : null;
 
+        // Ficha de producto: aquí se apunta la vista (buzón) y el «visto
+        // recientemente» (sesión). Antes iba en show(); con el HTML en caché
+        // compartida show() no se ejecuta para la mayoría de las visitas.
+        if ($excluir) {
+            $hostnameId = MarketplaceListing::where('id', $excluir)->value('hostname_id');
+            if ($hostnameId !== null) {
+                app(\App\Services\Marketplace\ViewEventBuffer::class)->record($excluir, (int) $hostnameId, 'views');
+                app(\App\Services\Marketplace\RecentlyViewedService::class)->push($excluir);
+            }
+        }
+
         $recientes = app(\App\Services\Marketplace\RecentlyViewedService::class)
             ->listings($excluir, 8);
 
@@ -1852,11 +1863,11 @@ class MarketplaceController extends Controller
         // cola de locks acaba frenando a todo el mundo. Ahora es un INSERT en
         // un buzon que nadie bloquea, y `marketplace:flush-view-events` lo
         // suma una vez por minuto. Ver ViewEventBuffer.
-        app(\App\Services\Marketplace\ViewEventBuffer::class)
-            ->record($listing->id, $listing->hostname_id, 'views');
-
-        // Tracking de "vistos recientemente" en session (LRU, max 12 IDs).
-        app(\App\Services\Marketplace\RecentlyViewedService::class)->push($listing->id);
+        // Desde la fase 3 (2026-12-06) la vista y los «vistos recientemente»
+        // se apuntan en personalization(?excluir=), que el navegador llama
+        // en cada ficha: esta respuesta puede venir de la caché compartida
+        // (mp.cache) sin pasar por aquí. De paso los rastreadores sin JS ya
+        // no inflan el contador. Ver personalization().
 
         // Tracking persistente cross-device del comprador logueado. Dedupe
         // por (user_id, listing_id) en los ultimos 60s para no inflar la

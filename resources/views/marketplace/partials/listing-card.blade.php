@@ -48,6 +48,11 @@
     // La rejilla que decide cuantas adelantar pone $cardEagerCount antes del
     // bucle. Donde no se pone (ficha de producto: carruseles de relacionados,
     // todos bajo la linea de flotacion) vale 0 y todo sigue siendo lazy.
+    // Candidato de 384 px para celular, solo si ya se generó (fase 3).
+    $cardSmallImg = $cardThumbImg ? \App\Services\Marketplace\ImageVariantUrl::sibling($cardThumbImg, ['_card']) : null;
+    $cardSrcset   = $cardThumbImg
+        ? (($cardSmallImg ? $cardSmallImg . ' 384w, ' : '') . $cardThumbImg . ' 512w, ' . $cardPrimaryImg . ' 1080w')
+        : null;
     $cardIdx        = isset($loop) ? $loop->index : null;
     $cardEagerCount = $cardEagerCount ?? 0;
     $cardEager      = $cardIdx !== null && $cardIdx < $cardEagerCount;
@@ -87,8 +92,8 @@
                  (sin salto de maquetado al entrar las fotos). --}}
             <img class="mp-card-img-primary"
                  src="{{ $cardThumbImg ?? $cardPrimaryImg }}"
-                 @if($cardThumbImg)
-                     srcset="{{ $cardThumbImg }} 512w, {{ $cardPrimaryImg }} 1080w"
+                 @if($cardSrcset)
+                     srcset="{{ $cardSrcset }}"
                      sizes="(max-width: 640px) 48vw, 260px"
                  @endif
                  alt="{{ $listing->title }}"

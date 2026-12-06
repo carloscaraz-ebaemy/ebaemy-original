@@ -44,6 +44,12 @@ class ImageProcessingService
         // 412 px a 1,75x pide ~720 px y bajaba el original (LCP 5 s). 800 px a
         // q70 pesa ~150 KB (960/q76 pesaba 240, casi lo mismo que el original).
         'detail'      => ['width' => 800,  'height' => null, 'quality' => 70, 'suffix' => '_detail'],
+
+        // Tarjeta del marketplace en celular (2026-12-06): la card mide ~48vw
+        // (≈190 px CSS); a densidad 2 pide ~380 px y bajaba la _medium de 512
+        // (52-60 KB en las variantes). 384 px a q72 pesa ~la mitad. Entra al
+        // srcset de la card solo si el archivo existe (ImageVariantUrl).
+        'card'        => ['width' => 384,  'height' => null, 'quality' => 72, 'suffix' => '_card'],
     ];
 
     // ── Límites ───────────────────────────────────────────────────────────────

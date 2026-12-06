@@ -1804,7 +1804,7 @@ if ($hostname) {
         // El middleware guarda en sesion de donde vino el visitante para
         // poder atribuir despues el pedido a su campana.
         Route::get('marketplace',                       'MarketplaceController@index')
-             ->middleware('mp.attribution')->name('marketplace.index');
+             ->middleware(['mp.attribution', 'mp.cache'])->name('marketplace.index');
         // PWA — pantalla offline servida por el service worker cuando no hay red
         Route::view('marketplace/offline', 'marketplace.offline')->name('marketplace.offline');
         // TWA Android — Digital Asset Links. Verifica que la app de Play Store
@@ -1877,16 +1877,16 @@ if ($hostname) {
         // URL canónica de categoría oficial (Fase D). fullSlug puede contener slashes (p.ej. hogar/muebles/sillas).
         Route::get('marketplace/c/{fullSlug}',          'MarketplaceController@categoryOfficial')
              ->where('fullSlug', '[a-z0-9\-/]+')
-             ->middleware('mp.attribution')
+             ->middleware(['mp.attribution', 'mp.cache'])
              ->name('marketplace.category_official');
         Route::get('marketplace/categoria/{categorySlug}', 'MarketplaceController@category')
-             ->middleware('mp.attribution')->name('marketplace.category');
+             ->middleware(['mp.attribution', 'mp.cache'])->name('marketplace.category');
         // Directorio de todas las tiendas (antes que tienda/{subdomain}).
         Route::get('marketplace/tiendas',               'MarketplaceController@stores')
-             ->middleware('mp.attribution')->name('marketplace.stores');
+             ->middleware(['mp.attribution', 'mp.cache'])->name('marketplace.stores');
         Route::get('marketplace/tienda/{subdomain}',    'MarketplaceController@tenantPage')
              ->where('subdomain', '[a-z0-9][a-z0-9\-]{1,62}')
-             ->middleware('mp.attribution')
+             ->middleware(['mp.attribution', 'mp.cache'])
              ->name('marketplace.tenant');
         // Enlaces cortos para anuncios: ebaemy.com/m/t/alasitas → la tienda.
         Route::get('m',                                 'MarketplaceController@shortLink')->name('marketplace.short');
@@ -1902,7 +1902,7 @@ if ($hostname) {
         Route::get('m/i/{id}',                          'MarketplaceController@shareImage')
              ->whereNumber('id')->name('marketplace.share.image');
         Route::get('marketplace/item/{slug}',           'MarketplaceController@show')
-             ->middleware('mp.attribution')->name('marketplace.item');
+             ->middleware(['mp.attribution', 'mp.cache'])->name('marketplace.item');
         Route::get('marketplace/go/{slug}',       'MarketplaceController@go')->name('marketplace.go');
         Route::post('marketplace/item/{slug}/solicitar', 'MarketplaceController@lead')
              ->middleware('throttle:10,1,marketplace.lead')
@@ -1912,10 +1912,10 @@ if ($hostname) {
              ->name('marketplace.review');
         Route::get('marketplace/gracias/{slug}',  'MarketplaceController@thanks')->name('marketplace.thanks');
         // ─── Páginas legales / informativas del marketplace ──────────────────
-        Route::get('marketplace/faq',             'MarketplaceController@faq')->name('marketplace.faq');
-        Route::get('marketplace/terminos',        'MarketplaceController@terms')->name('marketplace.terms');
-        Route::get('marketplace/privacidad',      'MarketplaceController@privacy')->name('marketplace.privacy');
-        Route::get('marketplace/envios-y-devoluciones', 'MarketplaceController@shippingReturns')->name('marketplace.shipping_returns');
+        Route::get('marketplace/faq',             'MarketplaceController@faq')->middleware('mp.cache')->name('marketplace.faq');
+        Route::get('marketplace/terminos',        'MarketplaceController@terms')->middleware('mp.cache')->name('marketplace.terms');
+        Route::get('marketplace/privacidad',      'MarketplaceController@privacy')->middleware('mp.cache')->name('marketplace.privacy');
+        Route::get('marketplace/envios-y-devoluciones', 'MarketplaceController@shippingReturns')->middleware('mp.cache')->name('marketplace.shipping_returns');
 
         // ─── Auth del comprador (cross-tenant) ───────────────────────────────
         // Magic link + codigo 6 digitos. Cuenta opcional: no requerido

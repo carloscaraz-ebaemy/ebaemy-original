@@ -111,7 +111,8 @@
         <link rel="preload" as="image" fetchpriority="high"
               href="{{ $plLcp['src'] }}"
               @if($plWithSrcset && $plLcp['thumb'])
-                  imagesrcset="{{ $plLcp['thumb'] }} 512w, {{ $plLcp['primary'] }} 1080w"
+                  @php $plCard = \App\Services\Marketplace\ImageVariantUrl::sibling($plLcp['thumb'], ['_card']); @endphp
+                  imagesrcset="{{ $plCard ? $plCard . ' 384w, ' : '' }}{{ $plLcp['thumb'] }} 512w, {{ $plLcp['primary'] }} 1080w"
                   imagesizes="(max-width: 640px) 48vw, 260px"
               @endif>
     @endforeach
