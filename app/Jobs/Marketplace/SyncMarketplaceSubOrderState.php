@@ -84,8 +84,10 @@ class SyncMarketplaceSubOrderState implements ShouldQueue
         }
 
         // Avisar al comprador solo si es un paso hacia adelante que le importa
-        // (no por volver atrás ni por el 1 inicial).
-        if (in_array($this->status, [2, 3, 4, 5, 6], true)) {
+        // (no por volver atrás ni por el 1 inicial) y si el pedido es reciente:
+        // reflejar en diciembre una anulación de mayo no merece un WhatsApp.
+        $reciente = $sub->created_at && $sub->created_at->gt(now()->subDays(30));
+        if ($reciente && in_array($this->status, [2, 3, 4, 5, 6], true)) {
             try {
                 app(MarketplaceNotifier::class)->buyerStatus($order, $sub->refresh(), $this->status, $trackingUrl, $trackingCode);
             } catch (\Throwable $e) {

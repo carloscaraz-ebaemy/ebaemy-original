@@ -213,7 +213,11 @@ class MarketplaceOrderSla extends Command
 
         $contact = $this->contacts->resolve($client);
         $this->notifier->storeExpired($order, $sub, $contact);
-        $this->notifier->buyerExpired($order, $sub);
+        // Al comprador solo si el pedido es reciente: los zombis de hace
+        // meses se limpian en silencio.
+        if ($sub->created_at && $sub->created_at->gt(now()->subDays(30))) {
+            $this->notifier->buyerExpired($order, $sub);
+        }
 
         Log::info('marketplace SLA: pedido vencido y anulado', ['order' => $order->order_number, 'sub' => $sub->id, 'tenant' => $sub->tenant_fqdn]);
     }
