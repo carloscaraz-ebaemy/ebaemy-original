@@ -229,7 +229,16 @@
                         </p>
                         <div class="od-acts">
                             <el-button size="mini" @click="$emit('shipment', row)"
-                                >Ver / editar</el-button
+                                >Ver / editar envío</el-button
+                            >
+                            <!-- Dónde va el paquete, en palabras del cliente: para
+                                 mandárselo por WhatsApp. Distinto del enlace de
+                                 DATOS (ese lo llena el cliente antes de enviar). -->
+                            <el-button
+                                v-if="row.shipment.code && !anulado"
+                                size="mini"
+                                @click="$emit('tracking-link', row)"
+                                >Copiar enlace de seguimiento</el-button
                             >
                             <el-button
                                 v-if="row.shipment.delivery_type === 'agencia' && !row.shipment.has_guide"
@@ -293,8 +302,8 @@
                         >
                         <!-- El enlace publico de un pedido anulado devuelve 404,
                              asi que ofrecerlo solo lleva a una puerta cerrada. -->
-                        <el-button v-if="!anulado" size="mini" @click="$emit('shipping-link', row)"
-                            >Copiar enlace de datos</el-button
+                        <el-button v-if="!anulado && !entregado" size="mini" @click="$emit('shipping-link', row)"
+                            >Pedir al cliente sus datos de envío</el-button
                         >
                     </div>
                 </section>
@@ -435,6 +444,9 @@ export default {
         /** El estado 5 es «Cancelado»; aqui se le llama anulado, como en la fila. */
         anulado() {
             return Number((this.row || {}).status_order_id) === 5;
+        },
+        entregado() {
+            return Number((this.row || {}).status_order_id) === 6;
         },
         /** Editar solo antes de despachar. El servidor lo vuelve a comprobar. */
         editable() {

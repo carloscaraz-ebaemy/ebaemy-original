@@ -1334,18 +1334,13 @@
                                      impresiones repartidas por todo el menu. -->
                                 <el-dropdown-menu slot="dropdown" class="ord-menu">
                                     <li class="ord-menu-h">Pedido</li>
+                                    <!-- UNA entrada: la ficha que abre ya trae «Editar
+                                         pedido» y «Ver / editar envío». Antes eran tres
+                                         líneas del menú que acababan en lo mismo. -->
                                     <el-dropdown-item command="ver">
                                         <i class="el-icon-view"></i>
-                                        Ver pedido
-                                    </el-dropdown-item>
-                                    <!-- Editar: solo antes de despachar. El
-                                         servidor lo vuelve a comprobar. -->
-                                    <el-dropdown-item
-                                        v-if="[1, 2, 3].indexOf(Number(row.status_order_id)) !== -1"
-                                        command="edit"
-                                    >
-                                        <i class="el-icon-edit"></i>
-                                        Editar pedido
+                                        Ver / editar pedido
+                                        <small class="ord-menu-sub">datos, envío e historial</small>
                                     </el-dropdown-item>
                                     <!-- Duplicar: pedido NUEVO con el mismo cliente, destino,
                                          referencias y productos. Vale también sobre enviados y
@@ -1364,18 +1359,16 @@
                                          desde aqui: se elige en «Configurar envio», que
                                          aplica el bloqueo por lote y la cascada. -->
                                     <li class="ord-menu-h">Envío</li>
-                                    <el-dropdown-item v-if="row.shipment" command="shipment">
-                                        <i class="el-icon-truck"></i>
-                                        Ver / editar envío
-                                    </el-dropdown-item>
+                                    <!-- Con envío ya configurado se ve y edita desde la
+                                         ficha del pedido (entrada «Ver / editar pedido»). -->
                                     <el-dropdown-item
-                                        v-else-if="row.shipment_cancelled"
+                                        v-if="!row.shipment && row.shipment_cancelled"
                                         command="restoreShipment"
                                     >
                                         <i class="el-icon-refresh-left"></i>
                                         Restaurar envío anulado
                                     </el-dropdown-item>
-                                    <el-dropdown-item v-else command="shipment">
+                                    <el-dropdown-item v-else-if="!row.shipment" command="shipment">
                                         <i class="el-icon-truck"></i>
                                         Configurar envío
                                     </el-dropdown-item>
@@ -1386,7 +1379,8 @@
                                         command="shippingLink"
                                     >
                                         <i class="el-icon-link"></i>
-                                        Copiar enlace de datos de envío
+                                        Pedir al cliente sus datos de envío
+                                        <small class="ord-menu-sub">copia el enlace del formulario</small>
                                     </el-dropdown-item>
                                     <!-- Dónde está su pedido, en palabras del cliente
                                          (ShipmentTimeline): para mandarlo por WhatsApp. -->
@@ -1395,7 +1389,8 @@
                                         command="trackingLink"
                                     >
                                         <i class="el-icon-location-outline"></i>
-                                        Copiar enlace de seguimiento
+                                        Avisar al cliente dónde va su paquete
+                                        <small class="ord-menu-sub">copia el enlace de seguimiento</small>
                                     </el-dropdown-item>
                                     <!-- Pedido abierto: el cliente va sumando productos y
                                          avisa cuando ya no pide más. El reloj no corre. -->
@@ -1712,6 +1707,7 @@
             @timeline="openTimeline"
             @edit="editarPedido($event.id)"
             @shipping-link="copyShippingLink"
+            @tracking-link="copyTrackingLink"
             @restore-order="restaurarPedido"
         ></order-drawer>
 
@@ -4837,10 +4833,7 @@ export default {
                 holdPostpone: () => this.postergarDespacho(row),
                 cancelShipmentKeep: () => this.anularEnvio(row),
                 postponeAfterCancel: () => this.postergarTrasAnular(row),
-                trackingLink: () => this.copyLink(
-                    window.location.origin + "/envio/seguimiento?code=" + encodeURIComponent(row.shipment.code),
-                    "Enlace de seguimiento"
-                ),
+                trackingLink: () => this.copyTrackingLink(row),
                 timeline: () => this.openTimeline(row),
                 edit: () => this.editarPedido(row.id),
                 duplicate: () => this.duplicarPedido(row.id),
@@ -6684,6 +6677,14 @@ export default {
                 return;
             }
             return this.copyLink(url, "Enlace para elegir oficina");
+        },
+
+        /** Dónde está el paquete, en palabras del cliente (ShipmentTimeline). */
+        copyTrackingLink(row) {
+            return this.copyLink(
+                window.location.origin + "/envio/seguimiento?code=" + encodeURIComponent(row.shipment.code),
+                "Enlace de seguimiento"
+            );
         },
 
         copyShippingLink(row) {
