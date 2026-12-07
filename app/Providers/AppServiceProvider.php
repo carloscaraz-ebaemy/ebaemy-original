@@ -19,6 +19,9 @@ class AppServiceProvider extends ServiceProvider
 {
 	public function boot()
 	{
+		// Clave/modelo de Claude guardados en el SuperAdmin (vacío = .env). Ver AiSettings.
+		\App\Services\System\AiSettings::apply();
+
 		// Evitar ejecutar en consola; aplicar sólo en contexto web
 		if (!app()->runningInConsole()) {
 			SessionLifetimeHelper::setTenantSessionLifetime();

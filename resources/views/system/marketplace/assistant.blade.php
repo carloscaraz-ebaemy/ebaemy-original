@@ -28,6 +28,84 @@
         <span class="text-muted">Precios usados: {{ $estado['precios']['in'] }} / {{ $estado['precios']['out'] }} USD por millón (entrada / salida). Cambia el tope con <code>MARKETPLACE_ASSISTANT_DAILY_TOKENS</code>.</span>
     </div>
 
+    {{-- Clave de IA (antes solo en el .env) --}}
+    @php $iaSrc = ['panel' => 'guardada en este panel', 'env' => 'del archivo .env del servidor', 'none' => 'sin clave']; @endphp
+    <div class="card mb-3" id="iaCard">
+        <div class="card-header py-2 small fw-bold d-flex justify-content-between flex-wrap gap-2">
+            <span>🔑 Clave de IA (Claude · Anthropic)</span>
+            <span class="fw-normal {{ $ia['source'] === 'none' ? 'text-danger' : 'text-muted' }}">
+                En uso: @if($ia['hint'])<code>{{ $ia['hint'] }}</code>@endif {{ $iaSrc[$ia['source']] }}
+            </span>
+        </div>
+        <div class="card-body py-3">
+            @if(session('ia_ok'))<div class="alert alert-success py-2 small mb-2">{{ session('ia_ok') }}</div>@endif
+            @error('ia')<div class="alert alert-danger py-2 small mb-2">{{ $message }}</div>@enderror
+            <form method="POST" action="{{ route('system.marketplace.assistant.ai') }}" id="iaForm" autocomplete="off">
+                @csrf
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-lg-5">
+                        <label class="form-label small mb-1">Clave de API</label>
+                        <div class="input-group input-group-sm">
+                            <input type="password" name="anthropic_api_key" id="iaKey" class="form-control" placeholder="{{ $ia['source'] === 'panel' ? 'Déjala vacía para mantener la actual' : 'sk-ant-…' }}" autocomplete="new-password">
+                            <button type="button" class="btn btn-outline-secondary" onclick="const i=document.getElementById('iaKey');i.type=i.type==='password'?'text':'password'" title="Mostrar u ocultar">👁</button>
+                        </div>
+                        <div class="form-text" style="font-size:11.5px">Se guarda cifrada y nunca se vuelve a mostrar. Antes de guardarla se prueba con Anthropic.</div>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <label class="form-label small mb-1">Modelo</label>
+                        <select name="anthropic_model" id="iaModel" class="form-select form-select-sm">
+                            <option value="">Del servidor ({{ env('MARKETPLACE_ASSISTANT_MODEL', 'claude-haiku-5-5') }})</option>
+                            @foreach($modelos as $m => $label)
+                                <option value="{{ $m }}" @selected(old('anthropic_model', $ia['panel_model']) === $m)>{{ $label }}</option>
+                            @endforeach
+                            @if($ia['panel_model'] && !isset($modelos[$ia['panel_model']]))
+                                <option value="{{ $ia['panel_model'] }}" selected>{{ $ia['panel_model'] }}</option>
+                            @endif
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <label class="form-label small mb-1">Asistente de compras</label>
+                        @php $as = $ia['panel_enabled'] === null ? 'env' : ($ia['panel_enabled'] ? 'on' : 'off'); @endphp
+                        <select name="assistant" class="form-select form-select-sm">
+                            <option value="env" @selected($as === 'env')>Del servidor ({{ $ia['env_enabled'] ? 'encendido' : 'apagado' }})</option>
+                            <option value="on" @selected($as === 'on')>Encendido</option>
+                            <option value="off" @selected($as === 'off')>Apagado</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+                    <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="iaTest">Probar conexión</button>
+                    @if($ia['source'] === 'panel')
+                        <button type="submit" name="remove_key" value="1" class="btn btn-outline-danger btn-sm"
+                            onclick="document.getElementById('iaKey').value='';return confirm('¿Quitar la clave del panel? Se volverá a usar {{ $ia['env_hint'] ? 'la del .env (' . $ia['env_hint'] . ')' : 'ninguna: el asistente y los borradores se apagan' }}.')">Quitar clave</button>
+                    @endif
+                    <span id="iaTestMsg" class="small"></span>
+                </div>
+                <div class="text-muted mt-2" style="font-size:11.5px">La usan el asistente de compras del marketplace y los borradores de «Descripción del producto» de las tiendas.</div>
+            </form>
+        </div>
+    </div>
+    @push('scripts')
+    <script>
+    document.getElementById('iaTest').addEventListener('click', async function () {
+        const out = document.getElementById('iaTestMsg');
+        this.disabled = true; out.className = 'small text-muted'; out.textContent = 'Probando…';
+        try {
+            const r = await fetch(@json(route('system.marketplace.assistant.ai.test')), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                body: JSON.stringify({ anthropic_api_key: document.getElementById('iaKey').value, anthropic_model: document.getElementById('iaModel').value }),
+            });
+            const d = await r.json();
+            out.className = 'small ' + (d.ok ? 'text-success' : 'text-danger');
+            out.textContent = (d.ok ? '✓ ' : '✗ ') + (d.message || ('HTTP ' + r.status));
+        } catch (e) { out.className = 'small text-danger'; out.textContent = '✗ ' + e.message; }
+        this.disabled = false;
+    });
+    </script>
+    @endpush
+
     {{-- KPIs --}}
     <div class="row g-2 mb-3">
         @php

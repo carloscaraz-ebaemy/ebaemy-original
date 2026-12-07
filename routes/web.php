@@ -2292,6 +2292,8 @@ if ($hostname) {
                 // Asistente de compras (chat con Claude): métricas, conversaciones y gasto.
                 Route::get('asistente',               'System\MarketplaceAssistantAdminController@index')->name('assistant');
                 Route::get('asistente/{id}',          'System\MarketplaceAssistantAdminController@show')->name('assistant.show')->whereNumber('id');
+                Route::post('asistente/ia',           'System\MarketplaceAssistantAdminController@saveAi')->name('assistant.ai');
+                Route::post('asistente/ia/probar',    'System\MarketplaceAssistantAdminController@testAi')->name('assistant.ai.test');
                 Route::get('leads',                   'System\MarketplaceAdminController@leads')->name('leads');
                 Route::get('leads/export',            'System\MarketplaceAdminController@exportLeads')->name('leads.export');
                 Route::post('leads/{id}/retry',       'System\MarketplaceAdminController@retryLead')->name('leads.retry');

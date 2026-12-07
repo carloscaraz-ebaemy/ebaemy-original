@@ -69,6 +69,10 @@ class Configuration extends Model
         // Portada de temporada del inicio del marketplace (JSON). Se edita en
         // /admin/marketplace/portada; ver App\Services\Marketplace\HomeShowcase.
         'marketplace_hero',
+        // IA (Claude): editable en /admin/marketplace/asistente; vacío = .env. Ver AiSettings.
+        'anthropic_api_key',
+        'anthropic_model',
+        'marketplace_assistant_enabled',
         // Shalom API (shalom-api.lat): una llave de ebaemy para todas las
         // tiendas. Editable desde /admin/shalom. Ver ShalomApi.
         'shalom_api_key',
@@ -80,7 +84,7 @@ class Configuration extends Model
     ];
 
     // La llave nunca viaja en un toArray()/JSON de la configuración.
-    protected $hidden = ['shalom_api_key', 'shalom_webhook_secret', 'whatsapp_meta_token'];
+    protected $hidden = ['shalom_api_key', 'shalom_webhook_secret', 'whatsapp_meta_token', 'anthropic_api_key'];
 
 
     protected $casts = [
@@ -94,6 +98,8 @@ class Configuration extends Model
         'marketplace_ads_enabled' => 'boolean',
         'marketplace_hero' => 'array',
         'shalom_api_key' => 'encrypted',
+        'anthropic_api_key' => 'encrypted',
+        'marketplace_assistant_enabled' => 'boolean',
         'shalom_webhook_secret' => 'encrypted',
         'shalom_synced_at' => 'datetime',
         'shalom_last_error_at' => 'datetime',

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\System;
 use App\Http\Controllers\Controller;
 use App\Services\Marketplace\ShoppingAssistant;
 use App\Services\Marketplace\ShoppingAssistantLog;
+use App\Models\System\Configuration;
+use App\Services\System\AiSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -79,7 +81,10 @@ class MarketplaceAssistantAdminController extends Controller
             'precios'     => ShoppingAssistantLog::prices(),
         ];
 
-        return view('system.marketplace.assistant', compact('dias', 'kpi', 'porDia', 'sinResultado', 'herramientas', 'conversaciones', 'estado'));
+        $ia = AiSettings::status();
+        $modelos = AiSettings::MODELS;
+
+        return view('system.marketplace.assistant', compact('dias', 'kpi', 'porDia', 'sinResultado', 'herramientas', 'conversaciones', 'estado', 'ia', 'modelos'));
     }
 
     public function show(int $id)
@@ -99,5 +104,50 @@ class MarketplaceAssistantAdminController extends Controller
         $costo = ShoppingAssistantLog::costUsd((int) $conv->input_tokens, (int) $conv->output_tokens, (int) $conv->cache_read_tokens);
 
         return view('system.marketplace.assistant_show', compact('conv', 'mensajes', 'eventos', 'costo'));
+    }
+
+    /**
+     * Guarda clave, modelo y encendido del asistente. La clave vacía conserva
+     * la guardada; «Quitar clave» la borra y se vuelve a usar la del .env.
+     * Antes de guardar una clave nueva se prueba: una clave mala no se guarda.
+     */
+    public function saveAi(Request $request)
+    {
+        $data = $request->validate([
+            'anthropic_api_key' => 'nullable|string|max:255',
+            'anthropic_model'   => 'nullable|string|max:60',
+            'assistant'         => 'nullable|in:env,on,off',
+            'remove_key'        => 'nullable|boolean',
+        ]);
+        $c = Configuration::first();
+        abort_unless($c, 500, 'Falta la configuración del sistema');
+
+        $model = trim((string) ($data['anthropic_model'] ?? '')) ?: null;
+        $newKey = trim((string) ($data['anthropic_api_key'] ?? ''));
+
+        if ($newKey !== '') {
+            $t = AiSettings::test($newKey, $model ?: (string) config('services.anthropic.assistant_model'));
+            if (!$t['ok']) {
+                return back()->withErrors(['ia' => 'No se guardó la clave: ' . $t['message']])->withInput($request->except('anthropic_api_key'));
+            }
+            $c->anthropic_api_key = $newKey;
+        } elseif ($request->boolean('remove_key')) {
+            $c->anthropic_api_key = null;
+        }
+        $c->anthropic_model = $model;
+        $c->marketplace_assistant_enabled = match ($data['assistant'] ?? 'env') {
+            'on' => true, 'off' => false, default => null,
+        };
+        $c->save(); // Configuration::saved limpia la caché system_config
+
+        return back()->with('ia_ok', $newKey !== '' ? 'Clave probada y guardada.' : 'Configuración de IA guardada.');
+    }
+
+    /** «Probar conexión»: prueba la clave escrita o, si está vacía, la que está en uso. */
+    public function testAi(Request $request)
+    {
+        $key = trim((string) $request->input('anthropic_api_key')) ?: (string) config('services.anthropic.key');
+        $model = trim((string) $request->input('anthropic_model')) ?: (string) config('services.anthropic.assistant_model');
+        return response()->json(AiSettings::test($key, $model));
     }
 }
