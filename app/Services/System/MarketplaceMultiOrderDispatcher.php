@@ -334,6 +334,18 @@ class MarketplaceMultiOrderDispatcher
                 ]);
             }
 
+            // Y al SuperAdmin: «la tienda X tiene este pedido» (2026-12-07).
+            try {
+                app(\App\Services\Marketplace\MarketplaceNotifier::class)->newOrderToAdmin(
+                    $order, $sub, collect($items), (float) $totalCliente, (array) $storeContact
+                );
+            } catch (\Throwable $e) {
+                Log::warning('marketplace notify admin failed', [
+                    'order' => $order->order_number,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
             $sub->update([
                 'tenant_status'            => 1,
                 'tenant_status_at'         => now(),

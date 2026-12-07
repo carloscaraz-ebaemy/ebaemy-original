@@ -2211,6 +2211,8 @@ if ($hostname) {
                 Route::get('/',               'System\WhatsAppSystemController@index')->name('index');
                 Route::get('data',            'System\WhatsAppSystemController@data')->name('data');
                 Route::put('settings',        'System\WhatsAppSystemController@update')->name('settings.update');
+                Route::put('admin-alerts',    'System\WhatsAppSystemController@adminAlertsUpdate')->name('admin_alerts.update');
+                Route::post('admin-alerts/test', 'System\WhatsAppSystemController@adminAlertsTest')->name('admin_alerts.test');
                 Route::post('test',           'System\WhatsAppSystemController@test')->name('test');
                 Route::get('tenants',         'System\WhatsAppSystemController@tenants')->name('tenants');
                 Route::post('notify-tenant',  'System\WhatsAppSystemController@notifyTenant')->name('notify_tenant');

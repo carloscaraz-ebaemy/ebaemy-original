@@ -31,7 +31,65 @@ class WhatsAppSystemController extends Controller
 
     public function index()
     {
-        return view('system.whatsapp.index');
+        $config = SystemConfiguration::first();
+        $notifier = app(\App\Services\Marketplace\MarketplaceNotifier::class);
+
+        return view('system.whatsapp.index', [
+            'adminAlerts' => [
+                'phone'      => $config->marketplace_admin_phone ?? null,
+                'enabled'    => (bool) ($config->marketplace_admin_order_alerts ?? true),
+                'resolved'   => $notifier->adminPhone(),
+                'sender'     => $config->whatsapp_qr_phone ?? null,
+                'senderOpen' => ($config->whatsapp_qr_state ?? null) === 'open',
+                'ready'      => \Illuminate\Support\Facades\Schema::connection('system')->hasColumn('configurations', 'marketplace_admin_phone'),
+            ],
+        ]);
+    }
+
+    /** Número que recibe los avisos del SuperAdmin + interruptor de pedidos nuevos. */
+    public function adminAlertsUpdate(Request $request)
+    {
+        $data = $request->validate([
+            'marketplace_admin_phone'        => ['nullable', 'string', 'max:20', 'regex:/^[\d\s+()-]*$/'],
+            'marketplace_admin_order_alerts' => 'nullable|boolean',
+        ], ['marketplace_admin_phone.regex' => 'El número solo puede tener dígitos, espacios, + y guiones.']);
+
+        $config = SystemConfiguration::first();
+        $d = preg_replace('/\D+/', '', (string) ($data['marketplace_admin_phone'] ?? ''));
+        if (strlen($d) === 9 && $d[0] === '9') $d = '51' . $d;
+        if ($d !== '' && strlen($d) < 11) {
+            return back()->withErrors(['marketplace_admin_phone' => 'Escribe el celular completo (9 dígitos, o con código de país).']);
+        }
+        $config->marketplace_admin_phone = $d ?: null;
+        $config->marketplace_admin_order_alerts = $request->boolean('marketplace_admin_order_alerts');
+        $config->save();
+        \Cache::forget('system_config');
+
+        return back()->with('admin_alerts_message', 'Guardado.');
+    }
+
+    /**
+     * Manda AHORA el aviso de un pedido real reciente, marcado como PRUEBA,
+     * al número de avisos. Sale por la cola, igual que los de verdad.
+     */
+    public function adminAlertsTest()
+    {
+        $notifier = app(\App\Services\Marketplace\MarketplaceNotifier::class);
+        if (!$notifier->adminPhone()) {
+            return back()->withErrors(['marketplace_admin_phone' => 'Primero guarda el número que recibe los avisos.']);
+        }
+        $sub = \App\Models\System\TenantMarketplaceOrder::query()->latest('id')->first();
+        $order = $sub ? \App\Models\System\MarketplaceOrder::find($sub->marketplace_order_id) : null;
+        if (!$order) {
+            return back()->withErrors(['marketplace_admin_phone' => 'Aún no hay pedidos del marketplace para armar la prueba.']);
+        }
+        $items = \App\Models\System\MarketplaceOrderItem::where('marketplace_order_id', $order->id)
+            ->where('hostname_id', $sub->hostname_id)->get();
+        $total = (float) $items->sum('total');
+
+        $notifier->newOrderToAdmin($order, $sub, $items, $total, ['phone' => true], true);
+
+        return back()->with('admin_alerts_message', 'Prueba enviada a ••• ' . substr($notifier->adminPhone(), -4) . '. Debe llegar en unos segundos.');
     }
 
     public function data(): JsonResponse

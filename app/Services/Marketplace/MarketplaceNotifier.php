@@ -440,15 +440,73 @@ class MarketplaceNotifier
         return strlen($d) >= 11 ? $d : null;
     }
 
-    private function adminPhone(): ?string
+    /**
+     * Número que recibe los avisos del SuperAdmin, en este orden:
+     * MARKETPLACE_ADMIN_PHONE → el de /admin/whatsapp → el WhatsApp del
+     * perfil del administrador → el WhatsApp del footer del marketplace.
+     */
+    public function adminPhone(): ?string
     {
-        $raw = (string) (config('marketplace.admin_phone') ?: '');
-        if ($raw === '') {
-            $raw = (string) (optional(SystemConfiguration::firstCached())->marketplace_whatsapp_url ?? '');
+        $cfg = SystemConfiguration::firstCached();
+        $candidatos = [
+            config('marketplace.admin_phone'),
+            $cfg->marketplace_admin_phone ?? null,
+        ];
+        try {
+            $admin = \App\Models\System\User::query()->orderBy('id')->first();
+            $candidatos[] = $admin->whatsapp_number ?? null;
+            $candidatos[] = $admin->phone ?? null;
+        } catch (\Throwable $_) {}
+        $candidatos[] = $cfg->marketplace_whatsapp_url ?? null;
+
+        foreach ($candidatos as $raw) {
+            $d = preg_replace('/\D+/', '', (string) $raw);
+            if (strlen($d) === 9 && $d[0] === '9') $d = '51' . $d;
+            if (strlen($d) >= 11) return $d;
         }
-        $d = preg_replace('/\D+/', '', $raw);
-        if (strlen($d) === 9 && $d[0] === '9') $d = '51' . $d;
-        return strlen($d) >= 11 ? $d : null;
+        return null;
+    }
+
+    /**
+     * Aviso al SuperAdmin de cada pedido nuevo: uno por tienda, para saber
+     * qué tienda recibió qué y si a la tienda le llegó el aviso.
+     */
+    public function newOrderToAdmin(MarketplaceOrder $order, TenantMarketplaceOrder $sub, Collection $items, float $total, array $contact, bool $prueba = false): void
+    {
+        $cfg = SystemConfiguration::firstCached();
+        if (!$prueba && isset($cfg->marketplace_admin_order_alerts) && !$cfg->marketplace_admin_order_alerts) {
+            return;
+        }
+        $phone = $this->adminPhone();
+        if (!$phone) {
+            return;
+        }
+
+        $tienda = $this->storeName($sub);
+        $lista = $items->take(5)->map(fn ($i) => '• ' . (int) ($i->quantity ?? 1) . ' × ' . mb_substr((string) $i->title, 0, 50))->implode("\n");
+        if ($items->count() > 5) $lista .= "\n• y " . ($items->count() - 5) . ' más';
+
+        $msg  = ($prueba ? "🧪 *PRUEBA* — así llegará cada pedido\n\n" : '');
+        $msg .= "🛍️ *La tienda {$tienda} tiene un pedido nuevo*\n";
+        $msg .= "Pedido {$order->order_number}" . ($sub->tenant_fqdn ? " · {$sub->tenant_fqdn}" : '') . "\n\n";
+        $msg .= $lista . "\n";
+        $msg .= "💰 Total: *S/ " . number_format($total, 2) . "*\n\n";
+        $msg .= "👤 {$order->customer_name}";
+        if ($order->delivery_district) $msg .= " · {$order->delivery_district}";
+        $msg .= "\n";
+        $msg .= !empty($contact['phone'])
+            ? "📣 Se avisó a la tienda por WhatsApp.\n"
+            : "⚠️ La tienda NO tiene WhatsApp registrado: avísale tú.\n";
+        $msg .= "\n" . url('/admin/marketplace/orders/' . $order->id);
+
+        $this->queue([
+            'audience' => MarketplaceNotification::AUDIENCE_ADMIN,
+            'kind'     => $prueba ? 'admin_new_order_test' : 'admin_new_order',
+            'order_id' => $order->id,
+            'sub_id'   => $sub->id,
+            'phone'    => $phone,
+            'text'     => $msg,
+        ]);
     }
 
     private function horas(int $h): string
