@@ -94,15 +94,17 @@ class StoreAlertService
                 $alerts[] = $alert;
             }
             $report['abiertos'] += count($alerts);
-            $resolver = $open->except($current->keys()->all());
+            // OJO: $open es una Eloquent\Collection y su except() filtra por id
+            // del modelo, no por la clave: hay que comparar por código.
+            $resolver = $open->filter(fn (StoreAlert $a) => !$current->has($a->code));
             $report['resueltos'] += $resolver->count();
 
             if (!$dry) {
                 foreach ($alerts as $alert) {
                     $this->saveWithoutExtras($alert);
                 }
-                foreach ($resolver as $r) {
-                    $r->update(['resolved_at' => $now]);
+                if ($resolver->isNotEmpty()) {
+                    StoreAlert::whereIn('id', $resolver->pluck('id'))->update(['resolved_at' => $now]);
                 }
             }
 
