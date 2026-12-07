@@ -4173,7 +4173,7 @@
       "resources/js/views/system/payments/index.vue",
       "resources/js/views/system/analytics/index.vue"
     ],
-    "file": "assets/system-1c056fbc.js",
+    "file": "assets/system-9f3bbc9a.js",
     "imports": [
       "_vue-clipboard-6a09e0b6.js"
     ],
@@ -4459,14 +4459,14 @@
     "src": "resources/js/views/system/users/token-user.vue"
   },
   "resources/js/views/system/whatsapp/index.css": {
-    "file": "assets/index-f10da4e1.css",
+    "file": "assets/index-a65f68b5.css",
     "src": "resources/js/views/system/whatsapp/index.css"
   },
   "resources/js/views/system/whatsapp/index.vue": {
     "css": [
-      "assets/index-f10da4e1.css"
+      "assets/index-a65f68b5.css"
     ],
-    "file": "assets/index-2439eefb.js",
+    "file": "assets/index-996ec3e3.js",
     "imports": [
       "_vue-clipboard-6a09e0b6.js"
     ],
