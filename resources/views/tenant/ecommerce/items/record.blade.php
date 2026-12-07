@@ -106,7 +106,7 @@
                      idéntica a marketplace/show.blade.php. --}}
                 @if(!empty($record->mp_notes))
                     @php
-                        $allowedTags = '<p><br><strong><em><b><i><u><ul><ol><li><a><h2><h3><h4><blockquote><span>';
+                        $allowedTags = '<p><br><strong><em><b><i><u><small><ul><ol><li><a><h2><h3><h4><blockquote><span>';
                         $cleanDesc = strip_tags($record->mp_notes, $allowedTags);
                         $cleanDesc = preg_replace('/\sjavascript\s*:/i', ':', $cleanDesc);
                         $cleanDesc = preg_replace('/\son[a-z]+\s*=\s*"[^"]*"/i', '', $cleanDesc);

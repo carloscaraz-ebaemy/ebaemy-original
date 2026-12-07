@@ -16,7 +16,7 @@
 
     $renderDesc = '';
     if ($descHtml !== '') {
-        $allowedTags = '<p><br><strong><em><b><i><u><ul><ol><li><a><h2><h3><h4><h5><blockquote><span><div><table><thead><tbody><tr><th><td><hr>';
+        $allowedTags = '<p><br><strong><em><b><i><u><small><ul><ol><li><a><h2><h3><h4><h5><blockquote><span><div><table><thead><tbody><tr><th><td><hr>';
         // strip_tags borra la etiqueta pero DEJA su contenido: un <script> se
         // convertia en el texto suelto "alert(1)" dentro de la ficha. Los
         // bloques con contenido no visible se quitan enteros antes.

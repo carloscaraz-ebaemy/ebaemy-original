@@ -30,7 +30,7 @@ class SafeHtml
         }
 
         $config = \HTMLPurifier_Config::createDefault();
-        $config->set('HTML.Allowed', 'p,br,strong,em,b,i,u,ul,ol,li,a[href|title],h2,h3,h4,blockquote,span');
+        $config->set('HTML.Allowed', 'p,br,strong,em,b,i,u,small,ul,ol,li,a[href|title],h2,h3,h4,blockquote,span');
         $config->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true]);
         $config->set('HTML.TargetBlank', true);
         $config->set('HTML.Nofollow', true);
