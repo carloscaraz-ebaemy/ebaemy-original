@@ -60,6 +60,8 @@ class AdsTracking
             'tiktok_token' => $clean($c->marketplace_tiktok_capi_token ?? null),
             'ga4'          => $clean($c->marketplace_ga4_id ?? null),
             'test_code'    => $clean($c->marketplace_ads_test_code ?? null),
+            // TikTok da su propio código en «Probar eventos»; no sirve el de Meta.
+            'tiktok_test_code' => $clean($c->marketplace_tiktok_test_code ?? null),
         ];
     }
 

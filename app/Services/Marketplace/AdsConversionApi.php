@@ -193,6 +193,12 @@ class AdsConversionApi
             ], fn ($v) => $v !== null && $v !== [])],
         ];
 
+        // Igual que en Meta: con código de prueba el evento sale en «Probar
+        // eventos» de TikTok y no cuenta como conversión.
+        if (!empty($cfg['tiktok_test_code'])) {
+            $body['test_event_code'] = $cfg['tiktok_test_code'];
+        }
+
         try {
             $res = Http::timeout(self::TIMEOUT)
                 ->withHeaders(['Access-Token' => $cfg['tiktok_token']])

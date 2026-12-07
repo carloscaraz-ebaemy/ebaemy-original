@@ -39,7 +39,8 @@ class AdsCheck extends Command
             ['Píxel de TikTok',     $cfg['tiktok_pixel'] ?: 'sin configurar'],
             ['Token de TikTok',     $cfg['tiktok_token'] ? 'presente' : 'ausente — se perderán ventas'],
             ['GA4',                 $cfg['ga4']          ?: 'sin configurar'],
-            ['Código de prueba',    $cfg['test_code'] ? $cfg['test_code'] . ' — los eventos NO cuentan como conversión' : 'vacío (correcto en producción)'],
+            ['Código de prueba Meta',   $cfg['test_code'] ? $cfg['test_code'] . ' — los eventos NO cuentan como conversión' : 'vacío (correcto en producción)'],
+            ['Código de prueba TikTok', $cfg['tiktok_test_code'] ? $cfg['tiktok_test_code'] . ' — los eventos NO cuentan como conversión' : 'vacío (correcto en producción)'],
         ]);
 
         if (!$cfg['enabled']) {
@@ -82,9 +83,15 @@ class AdsCheck extends Command
             return self::FAILURE;
         }
 
-        if (!$cfg['test_code']) {
-            $this->warn('Ojo: sin test_event_code, este evento de prueba entra como');
-            $this->warn('conversión real en la cuenta publicitaria. Ponlo antes de probar.');
+        // Cada plataforma con API activa necesita SU código de prueba; si una
+        // no lo tiene, el evento cuenta como real en esa cuenta publicitaria.
+        $sinCodigo = [];
+        if ($cfg['meta_pixel'] && $cfg['meta_token'] && !$cfg['test_code']) $sinCodigo[] = 'Meta';
+        if ($cfg['tiktok_pixel'] && $cfg['tiktok_token'] && !$cfg['tiktok_test_code']) $sinCodigo[] = 'TikTok';
+
+        if ($sinCodigo) {
+            $this->warn('Ojo: sin código de prueba en ' . implode(' y ', $sinCodigo) . ', este evento entra como');
+            $this->warn('conversión real en esa cuenta publicitaria. Ponlo antes de probar.');
 
             if (!$this->confirm('¿Mandar de todas formas?', false)) {
                 return self::SUCCESS;
@@ -144,7 +151,10 @@ class AdsCheck extends Command
         $this->info('Las plataformas confirmaron la recepción del evento.');
 
         if ($cfg['test_code']) {
-            $this->line('Míralo en Meta → Administrador de eventos → Eventos de prueba.');
+            $this->line('Míralo en Meta → Administrador de eventos → Probar eventos.');
+        }
+        if ($cfg['tiktok_test_code']) {
+            $this->line('Míralo en TikTok → Administrador de eventos → tu píxel → Probar eventos.');
         }
 
         return self::SUCCESS;

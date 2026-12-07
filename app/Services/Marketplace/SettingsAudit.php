@@ -23,6 +23,7 @@ class SettingsAudit
         'marketplace_tiktok_capi_token'        => ['Token Events API (TikTok)', true],
         'marketplace_ga4_id'                   => ['Google Analytics 4', false],
         'marketplace_ads_test_code'            => ['Código de prueba de Meta', false],
+        'marketplace_tiktok_test_code'         => ['Código de prueba de TikTok', false],
         'marketplace_fb_domain_verification'   => ['Verificación de dominio (Meta)', false],
         'marketplace_google_site_verification' => ['Verificación de dominio (Google)', false],
         'marketplace_tiktok_site_verification' => ['Verificación de dominio (TikTok)', false],

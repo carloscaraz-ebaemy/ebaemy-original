@@ -489,6 +489,7 @@ class MarketplaceAdminController extends Controller
             'marketplace_tiktok_capi_token'=> 'nullable|string|max:1000',
             'marketplace_ga4_id'           => 'nullable|string|max:40|regex:/^G-[A-Za-z0-9]+$/',
             'marketplace_ads_test_code'    => 'nullable|string|max:80',
+            'marketplace_tiktok_test_code' => 'nullable|string|max:80',
             // Verificación de dominio: el código suelto o la <meta> entera.
             'marketplace_fb_domain_verification'   => 'nullable|string|max:300',
             'marketplace_google_site_verification' => 'nullable|string|max:300',
@@ -528,6 +529,9 @@ class MarketplaceAdminController extends Controller
         $config->marketplace_tiktok_capi_token = $request->input('marketplace_tiktok_capi_token');
         $config->marketplace_ga4_id            = $request->input('marketplace_ga4_id');
         $config->marketplace_ads_test_code     = $request->input('marketplace_ads_test_code');
+        if (\Illuminate\Support\Facades\Schema::connection('system')->hasColumn('configurations', 'marketplace_tiktok_test_code')) {
+            $config->marketplace_tiktok_test_code = $request->input('marketplace_tiktok_test_code');
+        }
 
         // Verificación de dominio. Se acepta la etiqueta completa que copia la
         // plataforma (<meta name="..." content="CODIGO" />) o solo el código;

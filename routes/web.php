@@ -1961,6 +1961,8 @@ if ($hostname) {
         Route::get('ads.txt',                     'MarketplaceController@adsTxt')->name('marketplace.ads_txt');
         Route::get('feeds/meta-catalog.xml',      'MarketplaceController@metaCatalog')->name('marketplace.feed.meta');
         Route::get('feeds/google-merchant.xml',   'MarketplaceController@metaCatalog')->name('marketplace.feed.google');
+        // TikTok Catalog Manager acepta el mismo XML (formato Google/RSS 2.0); URL propia para no confundir.
+        Route::get('feeds/tiktok-catalog.xml',    'MarketplaceController@metaCatalog')->name('marketplace.feed.tiktok');
 
         // ─── Carrito multi-tienda (marketplace central) ──────────────────────
         Route::get('marketplace/cart',             'MarketplaceCartController@show')->name('marketplace.cart');
