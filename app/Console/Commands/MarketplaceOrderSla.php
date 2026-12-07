@@ -102,7 +102,18 @@ class MarketplaceOrderSla extends Command
             }
 
             // ── 7 días: vencimiento ──────────────────────────────────────
-            if ($horas >= ($sla['expire_hours'] ?? 168)) {
+            // No se anula un pedido que la tienda nunca pudo ver: hasta
+            // 2026-12-07 el correo (SMTP caído) y el WhatsApp de plataforma
+            // (sin conectar) fallaban, y se anularon pedidos reales sin que
+            // ninguna tienda se enterara. Sin un aviso ENTREGADO, se sigue
+            // recordando (abajo) y el SuperAdmin ya recibió su alerta.
+            $tiendaAvisada = \App\Models\System\MarketplaceNotification::where('tenant_marketplace_order_id', $sub->id)
+                ->where('audience', \App\Models\System\MarketplaceNotification::AUDIENCE_STORE)
+                ->where('status', 'sent')
+                ->exists();
+            if ($horas >= ($sla['expire_hours'] ?? 168) && !$tiendaAvisada) {
+                $this->line($linea . ' · NO se anula: a la tienda nunca le llegó un aviso');
+            } elseif ($horas >= ($sla['expire_hours'] ?? 168)) {
                 $this->line($linea . ' · VENCE: se anula y vuelve el stock');
                 if (!$dry) {
                     $this->expire($order, $sub, $client);
