@@ -33,9 +33,9 @@ class StoreContactResolver
             || strtolower($email) === 'admin@' . strtolower($fqdn)
         );
 
-        if (strlen($phone) < 9 || !$email || $generic) {
+        if (!$this->usable($phone) || !$email || $generic) {
             $cfg = $this->tenantContact($client);
-            if (strlen($phone) < 9 && !empty($cfg['phone'])) {
+            if (!$this->usable($phone) && !empty($cfg['phone'])) {
                 $phone = $this->digits($cfg['phone']);
             }
             if ((!$email || $generic) && !empty($cfg['email'])
@@ -45,7 +45,7 @@ class StoreContactResolver
         }
 
         return [
-            'phone' => strlen($phone) >= 9 ? $phone : null,
+            'phone' => $this->usable($phone) ? $phone : null,
             'email' => $email && !$generic ? $email : ($email ?: null),
             'fqdn'  => $fqdn,
         ];
@@ -77,6 +77,15 @@ class StoreContactResolver
         } finally {
             $tenancy->tenant($prev);
         }
+    }
+
+    /**
+     * ¿Sirve para WhatsApp? Un fijo que empieza en 0 (el 01 505 5555 de la
+     * plantilla de las tiendas nuevas) no es un celular.
+     */
+    private function usable(string $phone): bool
+    {
+        return strlen($phone) >= 9 && $phone[0] !== '0';
     }
 
     private function digits(string $raw): string
