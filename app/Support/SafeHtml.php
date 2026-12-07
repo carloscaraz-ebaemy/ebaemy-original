@@ -36,11 +36,22 @@ class SafeHtml
         $config->set('HTML.Nofollow', true);
         $config->set('AutoFormat.RemoveEmpty', true);
 
+        // La caché es solo velocidad: si no se puede escribir, se purifica sin
+        // ella. Ojo con la subcarpeta HTML/: si la crea el usuario de consola
+        // sin permiso de grupo, www-data no puede guardar el archivo cuando
+        // cambia la lista de etiquetas y la ficha daba 500 (2026-12-07).
         $cache = storage_path('framework/cache/htmlpurifier');
         if (!is_dir($cache)) {
             @mkdir($cache, 0775, true);
         }
-        $config->set('Cache.SerializerPath', is_writable($cache) ? $cache : null);
+        $usable = is_dir($cache) && is_writable($cache)
+            && (!is_dir($cache . '/HTML') || is_writable($cache . '/HTML'));
+        $config->set('Cache.SerializerPath', $usable ? $cache : null);
+        if (!$usable) {
+            $config->set('Cache.DefinitionImpl', null);
+        }
+        // Carpetas y archivos con escritura de grupo (consola y web comparten www-data).
+        $config->set('Cache.SerializerPermissions', 0775);
 
         return self::$purifier = new \HTMLPurifier($config);
     }
