@@ -38,6 +38,36 @@ class ShoppingAssistantLog
         return ($in * $p['in'] + $out * $p['out'] + $cache * $p['cache']) / 1_000_000;
     }
 
+    /**
+     * Tokens del mes de los usos de Claude que no dejan fila propia (el
+     * borrador de descripciones). El asistente ya los guarda por mensaje en
+     * marketplace_assistant_messages. Lo lee Servicios y costos del SuperAdmin.
+     */
+    public static function addMonthlyUsage(string $feature, int $in, int $out): void
+    {
+        try {
+            $base = 'ai-usage:' . $feature . ':' . now()->format('Y-m');
+            foreach (['in' => $in, 'out' => $out, 'calls' => 1] as $k => $n) {
+                Cache::add("$base:$k", 0, now()->addDays(70));
+                Cache::increment("$base:$k", $n);
+            }
+        } catch (\Throwable $e) {
+            // Medir nunca debe tumbar la función que mide.
+        }
+    }
+
+    /** @return array{in:int,out:int,calls:int} */
+    public static function monthlyUsage(string $feature, ?string $month = null): array
+    {
+        $base = 'ai-usage:' . $feature . ':' . ($month ?? now()->format('Y-m'));
+
+        return [
+            'in'    => (int) Cache::get("$base:in", 0),
+            'out'   => (int) Cache::get("$base:out", 0),
+            'calls' => (int) Cache::get("$base:calls", 0),
+        ];
+    }
+
     // ───────────────────────── presupuesto diario ─────────────────────────
 
     private static function budgetKey(): string

@@ -77,7 +77,7 @@
 @endphp
 
 @section('content')
-<div class="seo-page">
+<div class="seo-page" v-pre>
 
     {{-- ═════════ Cabecera ═════════ --}}
     <header class="seo-head">

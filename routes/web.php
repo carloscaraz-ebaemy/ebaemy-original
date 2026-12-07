@@ -2222,6 +2222,14 @@ if ($hostname) {
                 Route::post('qr/desconectar', 'System\WhatsAppSystemController@qrDesconectar')->name('qr.desconectar');
             });
 
+            // ── Servicios y costos: qué servicios externos se pagan ─────────
+            Route::prefix('admin/servicios')->name('system.platform_services.')->group(function () {
+                Route::get('/',              'System\PlatformServicesController@index')->name('index');
+                Route::put('custom',         'System\PlatformServicesController@storeCustom')->name('custom');
+                Route::delete('custom/{id}', 'System\PlatformServicesController@destroyCustom')->whereNumber('id')->name('custom.destroy');
+                Route::put('{key}',          'System\PlatformServicesController@update')->where('key', '[a-z_]+')->name('update');
+            });
+
             // ── Shalom: llave única de ebaemy + catálogo de oficinas ───────
             Route::prefix('admin/shalom')->name('system.shalom.')->group(function () {
                 Route::get('/',      'System\ShalomSystemController@index')->name('index');

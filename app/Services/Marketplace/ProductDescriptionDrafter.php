@@ -118,6 +118,7 @@ TXT;
         $in  = (int) ($response->usage->inputTokens ?? 0);
         $out = (int) ($response->usage->outputTokens ?? 0);
         ShoppingAssistantLog::addTokens($in + $out);
+        ShoppingAssistantLog::addMonthlyUsage('drafter', $in, $out);
 
         $texto = '';
         foreach ($response->content as $block) {
