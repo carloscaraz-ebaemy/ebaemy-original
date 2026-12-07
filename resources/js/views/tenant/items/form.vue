@@ -8,7 +8,12 @@
                width="65%"
                @close="close"
                @open="create">
+        <!-- Mientras llega el producto no se puede escribir: la respuesta reemplaza
+             todo el formulario y borraba lo que el usuario ya había tecleado (pasaba
+             sobre todo en celular, con conexión lenta). -->
         <form autocomplete="off"
+              v-loading="loading_record"
+              element-loading-text="Cargando producto…"
               @submit.prevent="submit">
 
 
@@ -1732,6 +1737,7 @@ export default {
             warehouses: [],
             items: [],
             loading_submit: false,
+            loading_record: false,
             uploadingImage: false,
             categorySearchQuery: '',
             filteredCategories: [],
@@ -2257,6 +2263,14 @@ export default {
             //     return w;
             // });
 this.activeName =  'first'
+            this.loading_record = !!this.recordId
+            try {
+                await this.createInner()
+            } finally {
+                this.loading_record = false
+            }
+        },
+        async createInner() {
             if (this.type) {
                 if (this.type !== 'PRODUCTS') {
                     this.form.unit_type_id = 'ZZ';
@@ -2320,9 +2334,16 @@ this.activeName =  'first'
                 await this.$http.get(`/${this.resource}/record/${this.recordId}`)
                     .then(response => {
                         this.form = response.data.data;
+                        if (!Array.isArray(this.form.marketplace_category_path)) {
+                            this.form.marketplace_category_path = []
+                        }
+                        if (!Array.isArray(this.form.tags_id)) {
+                            this.form.tags_id = this.form.tags_id ? Array.from(this.form.tags_id) : []
+                        }
                         this.has_percentage_perception = (this.form.percentage_perception) ? true : false;
                         this.changeAffectationIgvType();
                         this.changePurchaseAffectationIgvType();
+                        this.seedDescriptionFromLegacy();
                     });
             } else {
                 
@@ -2384,6 +2405,7 @@ this.activeName =  'first'
         },
         loadRecord() {
             if (this.recordId) {
+                this.loading_record = true
                 // Cargar tree + record en paralelo (mismo patrón que
                 // items_ecommerce/form.vue): el cascader necesita ver las
                 // options ANTES de recibir el path por v-model.
@@ -2406,7 +2428,7 @@ this.activeName =  'first'
                     // el margen sin tener que tocar un campo primero.
                     this.calcularMargen()
                     this.seedDescriptionFromLegacy()
-                })
+                }).finally(() => { this.loading_record = false })
             }
         },
 
