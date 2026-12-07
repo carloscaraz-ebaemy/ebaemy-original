@@ -58,6 +58,7 @@
     ];
     $paneError = null;
     foreach ($errors->keys() as $k) { $paneError = $paneDe[$k] ?? 'publicidad'; break; }
+    $paneInicial = $paneError ?? 'compartir';
 
     $mpFeeds = [
         ['Google Merchant Center', url('/feeds/google-merchant.xml'), 'Merchant Center → Productos → Añadir productos → «Añadir productos desde un archivo» → usar un enlace. País Perú, idioma español, obtención diaria.'],
@@ -134,7 +135,7 @@
         {{-- ═════════ Navegación de secciones ═════════ --}}
         <nav class="seo-nav" role="tablist" aria-label="Secciones">
             @foreach($tabs as $id => [$label, $st])
-                <a href="#{{ $id }}" class="seo-nav__item" role="tab" data-tab="{{ $id }}" aria-controls="pane-{{ $id }}">
+                <a href="#{{ $id }}" class="seo-nav__item{{ $paneInicial === $id ? ' is-active' : '' }}" role="tab" data-tab="{{ $id }}" aria-controls="pane-{{ $id }}">
                     <span>{{ $label }}</span>
                     @if($st)<span class="seo-dot seo-dot--{{ $st }}" aria-hidden="true"></span>@endif
                 </a>
@@ -144,7 +145,7 @@
         <div class="seo-panes">
 
             {{-- ═════════ 1. Compartir en redes (Open Graph) ═════════ --}}
-            <section class="seo-pane" id="pane-compartir" role="tabpanel" data-pane="compartir">
+            <section class="seo-pane{{ $paneInicial === 'compartir' ? ' is-active' : '' }}" id="pane-compartir" role="tabpanel" data-pane="compartir">
                 <div class="seo-pane__head">
                     <h2>Compartir en redes</h2>
                     <p>La tarjeta que aparece al pegar el enlace del marketplace en WhatsApp, Facebook o X. Una buena imagen y un título claro multiplican los clics.</p>
@@ -224,7 +225,7 @@
             </section>
 
             {{-- ═════════ 2. Redes del footer ═════════ --}}
-            <section class="seo-pane" id="pane-redes" role="tabpanel" data-pane="redes">
+            <section class="seo-pane{{ $paneInicial === 'redes' ? ' is-active' : '' }}" id="pane-redes" role="tabpanel" data-pane="redes">
                 <div class="seo-pane__head">
                     <h2>Redes del footer</h2>
                     <p>Los iconos del pie del marketplace. Solo aparecen los que tienen enlace.</p>
@@ -248,7 +249,7 @@
             </section>
 
             {{-- ═════════ 3. Verificación de dominio ═════════ --}}
-            <section class="seo-pane" id="pane-verificacion" role="tabpanel" data-pane="verificacion">
+            <section class="seo-pane{{ $paneInicial === 'verificacion' ? ' is-active' : '' }}" id="pane-verificacion" role="tabpanel" data-pane="verificacion">
                 <div class="seo-pane__head">
                     <h2>Verificación de dominio</h2>
                     <p>Meta, Google y TikTok piden demostrar que ebaemy.com es tuyo. En cada plataforma elige el método «etiqueta meta» y pega aquí la etiqueta completa o solo el código.</p>
@@ -274,7 +275,7 @@
             </section>
 
             {{-- ═════════ 4. Publicidad y medición ═════════ --}}
-            <section class="seo-pane" id="pane-publicidad" role="tabpanel" data-pane="publicidad">
+            <section class="seo-pane{{ $paneInicial === 'publicidad' ? ' is-active' : '' }}" id="pane-publicidad" role="tabpanel" data-pane="publicidad">
                 <div class="seo-pane__head">
                     <h2>Publicidad y medición</h2>
                     <p>Los píxeles le dicen a Meta, TikTok y Google qué anuncio terminó en venta. Sin ellos, las campañas optimizan para clics y no para compradores.</p>
@@ -391,7 +392,7 @@
             </section>
 
             {{-- ═════════ 5. Catálogos (feeds) ═════════ --}}
-            <section class="seo-pane" id="pane-catalogos" role="tabpanel" data-pane="catalogos">
+            <section class="seo-pane{{ $paneInicial === 'catalogos' ? ' is-active' : '' }}" id="pane-catalogos" role="tabpanel" data-pane="catalogos">
                 <div class="seo-pane__head">
                     <h2>Catálogos de productos</h2>
                     <p>Todos los productos publicados, con variantes, ofertas y categorías, en el formato de Google y Meta. Se generan al momento en cada descarga: no hay que subir nada a mano.</p>
@@ -413,7 +414,7 @@
             </section>
 
             {{-- ═════════ 6. Historial ═════════ --}}
-            <section class="seo-pane" id="pane-historial" role="tabpanel" data-pane="historial">
+            <section class="seo-pane{{ $paneInicial === 'historial' ? ' is-active' : '' }}" id="pane-historial" role="tabpanel" data-pane="historial">
                 <div class="seo-pane__head">
                     <h2>Historial de cambios</h2>
                     <p>Quién cambió píxeles, tokens, verificaciones o AdSense, y cuándo. Los tokens se muestran enmascarados.</p>
@@ -629,78 +630,110 @@ html.dark .seo-page {
 @endpush
 
 @push('scripts')
+{{--
+    OJO: el layout del SuperAdmin monta Vue sobre #main-wrapper DESPUÉS de este
+    script y reconstruye todo el contenido: cualquier listener puesto en un
+    elemento de la página se pierde (las pestañas no abrían, 2026-12-07).
+    Por eso todo escucha en `document` (delegación) y el estado inicial se
+    aplica también cuando la página terminó de cargar, buscando los nodos cada vez.
+--}}
 <script>
 (function () {
-    var panes = document.querySelectorAll('.seo-pane');
-    var items = document.querySelectorAll('.seo-nav__item');
-    var ids = Array.prototype.map.call(panes, function (p) { return p.dataset.pane; });
+    var PANE_ERROR = @json($paneError);
+    var dirty = false, sending = false, defaults = null;
+    var $ = function (s) { return document.querySelector(s); };
+    var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
 
     function show(id, push) {
+        var panes = $$('.seo-pane');
+        if (!panes.length) return;
+        var ids = panes.map(function (p) { return p.getAttribute('data-pane'); });
         if (ids.indexOf(id) < 0) id = ids[0];
-        panes.forEach(function (p) { p.classList.toggle('is-active', p.dataset.pane === id); });
-        items.forEach(function (a) {
-            var on = a.dataset.tab === id;
+        panes.forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-pane') === id); });
+        $$('.seo-nav__item').forEach(function (a) {
+            var on = a.getAttribute('data-tab') === id;
             a.classList.toggle('is-active', on);
             a.setAttribute('aria-selected', on ? 'true' : 'false');
         });
         if (push && history.replaceState) history.replaceState(null, '', '#' + id);
     }
 
-    items.forEach(function (a) {
-        a.addEventListener('click', function (e) { e.preventDefault(); show(a.dataset.tab, true); });
-    });
-    document.querySelectorAll('[data-go]').forEach(function (b) {
-        b.addEventListener('click', function (e) {
-            e.preventDefault();
-            show(b.dataset.go, true);
-            document.querySelector('.seo-layout').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    function counters() {
+        $$('[data-count-for]').forEach(function (c) {
+            var f = document.getElementById(c.getAttribute('data-count-for'));
+            if (!f) return;
+            var ideal = +c.getAttribute('data-ideal'), n = f.value.length;
+            c.textContent = n + ' / ' + ideal;
+            c.classList.toggle('is-over', n > ideal);
         });
-    });
-    // Si la validación falló, se abre la sección del primer error.
-    show(@json($paneError) || location.hash.replace('#', ''), false);
+    }
 
-    // Contadores de caracteres
-    document.querySelectorAll('[data-count-for]').forEach(function (c) {
-        var f = document.getElementById(c.dataset.countFor), ideal = +c.dataset.ideal;
-        function upd() { var n = f.value.length; c.textContent = n + ' / ' + ideal; c.classList.toggle('is-over', n > ideal); }
-        f.addEventListener('input', upd); upd();
-    });
+    function init() {
+        if (!$('.seo-pane')) return;
+        if (!defaults) defaults = { title: ($('#ogTitle') || {}).textContent || '', desc: ($('#ogDesc') || {}).textContent || '' };
+        // Vue puede haber re-montado sin la clase: se vuelve a abrir la que toca.
+        var want = PANE_ERROR || location.hash.replace('#', '');
+        if (!$('.seo-pane.is-active') || (want && !$('.seo-pane.is-active[data-pane="' + want + '"]') && !init.done)) show(want, false);
+        init.done = true;
+        counters();
+    }
 
-    // Vista previa en vivo
-    var defT = document.getElementById('ogTitle').textContent, defD = document.getElementById('ogDesc').textContent;
-    document.querySelectorAll('[data-preview]').forEach(function (f) {
-        var el = document.getElementById(f.dataset.preview === 'title' ? 'ogTitle' : 'ogDesc');
-        var def = f.dataset.preview === 'title' ? defT : defD;
-        f.addEventListener('input', function () { el.textContent = f.value.trim() || def; });
-    });
-    var img = document.getElementById('f_og_img');
-    img && img.addEventListener('change', function () {
-        if (!img.files || !img.files[0]) return;
-        var cur = document.getElementById('ogImg'), nu = document.createElement('img');
-        nu.id = 'ogImg'; nu.alt = 'Nueva imagen'; nu.src = URL.createObjectURL(img.files[0]);
-        cur.replaceWith(nu);
-    });
+    // Pestañas laterales, tarjetas del resumen, enlaces internos y «Copiar».
+    document.addEventListener('click', function (e) {
+        var t = e.target && e.target.closest ? e.target.closest('[data-tab], [data-go], [data-copy]') : null;
+        if (!t || !t.closest('.seo-page')) return;
 
-    // Aviso de cambios sin guardar (lo que pasó con el código de prueba)
-    var form = document.getElementById('seoForm'), bar = document.querySelector('.seo-savebar'), msg = document.getElementById('saveMsg');
-    var dirty = false, sending = false;
-    form.addEventListener('input', function () {
-        if (dirty) return;
-        dirty = true; bar.classList.add('is-dirty'); msg.textContent = 'Tienes cambios sin guardar.';
+        if (t.hasAttribute('data-copy')) {
+            var txt = t.getAttribute('data-copy');
+            var done = function () { var x = t.textContent; t.textContent = '¡Copiado!'; setTimeout(function () { t.textContent = x; }, 1500); };
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { window.prompt('Copia el enlace:', txt); });
+            else window.prompt('Copia el enlace:', txt);
+            return;
+        }
+
+        e.preventDefault();
+        show(t.getAttribute('data-tab') || t.getAttribute('data-go'), true);
+        if (t.hasAttribute('data-go')) {
+            var lay = $('.seo-layout');
+            lay && lay.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     });
-    form.addEventListener('change', function () { form.dispatchEvent(new Event('input')); });
-    form.addEventListener('submit', function () { sending = true; });
+    window.addEventListener('hashchange', function () { show(location.hash.replace('#', ''), false); });
+
+    // Contadores, vista previa en vivo y aviso de cambios sin guardar.
+    function onEdit(e) {
+        var f = e.target;
+        if (!f || !f.closest || !f.closest('#seoForm')) return;
+        init();
+
+        if (f.hasAttribute('data-preview')) {
+            var isT = f.getAttribute('data-preview') === 'title';
+            var el = $(isT ? '#ogTitle' : '#ogDesc');
+            if (el) el.textContent = f.value.trim() || (isT ? defaults.title : defaults.desc);
+        }
+        if (f.id === 'f_og_img' && f.files && f.files[0]) {
+            var cur = $('#ogImg'), nu = document.createElement('img');
+            nu.id = 'ogImg'; nu.alt = 'Nueva imagen'; nu.src = URL.createObjectURL(f.files[0]);
+            cur && cur.parentNode.replaceChild(nu, cur);
+        }
+        counters();
+
+        if (!dirty) {
+            dirty = true;
+            var bar = $('.seo-savebar'), msg = $('#saveMsg');
+            bar && bar.classList.add('is-dirty');
+            if (msg) msg.textContent = 'Tienes cambios sin guardar.';
+        }
+    }
+    document.addEventListener('input', onEdit);
+    document.addEventListener('change', onEdit);
+    document.addEventListener('submit', function (e) { if (e.target && e.target.id === 'seoForm') sending = true; }, true);
     window.addEventListener('beforeunload', function (e) { if (dirty && !sending) { e.preventDefault(); e.returnValue = ''; } });
 
-    // Copiar enlaces de catálogo
-    document.querySelectorAll('[data-copy]').forEach(function (b) {
-        b.addEventListener('click', function () {
-            var t = b.getAttribute('data-copy');
-            var done = function () { var x = b.textContent; b.textContent = '¡Copiado!'; setTimeout(function () { b.textContent = x; }, 1500); };
-            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { window.prompt('Copia el enlace:', t); });
-            else window.prompt('Copia el enlace:', t);
-        });
-    });
+    // Estado inicial: ahora, al terminar de cargar y otra vez por si Vue monta tarde.
+    init();
+    document.addEventListener('DOMContentLoaded', init);
+    window.addEventListener('load', function () { init(); setTimeout(init, 300); setTimeout(init, 1500); });
 })();
 </script>
 @endpush
