@@ -27,10 +27,10 @@ class StoreAlertService
     public const REMIND_BAD_DAYS = 7;
 
     /**
-     * Avisos que se repiten aunque no empeoren, cada N días. El usuario pidió
+     * Avisos que se repiten aunque no empeoren (horas mínimas desde el último). El usuario pidió
      * (2026-12-07) recordar CADA DÍA a quien no conectó su WhatsApp por QR.
      */
-    public const REMIND_DAYS = ['whatsapp_no_conectado' => 1];
+    public const REMIND_HOURS = ['whatsapp_no_conectado' => 12];
 
     /** Qué gana la tienda al conectar su WhatsApp por QR (va en el mensaje). */
     public const WHATSAPP_BENEFITS = [
@@ -167,9 +167,10 @@ class StoreAlertService
             return true;
         }
 
-        if (isset(self::REMIND_DAYS[$a->code])) {
-            // «cada día» = desde el resumen anterior (margen de 4 h por si el cron se corre).
-            return $a->last_notified_at->lt(now()->subDays(self::REMIND_DAYS[$a->code])->addHours(4));
+        if (isset(self::REMIND_HOURS[$a->code])) {
+            // «cada día»: el resumen corre una vez al día; 12 h basta para que un
+            // envío manual de la tarde no se salte el resumen de la mañana siguiente.
+            return $a->last_notified_at->lt(now()->subHours(self::REMIND_HOURS[$a->code]));
         }
 
         return $a->level === 'bad' && $a->last_notified_at->lt(now()->subDays(self::REMIND_BAD_DAYS));
