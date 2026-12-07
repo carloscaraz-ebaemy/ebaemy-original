@@ -207,7 +207,11 @@ class DocumentInput
                     'item_id' => $item->id,
                     'item' => [
                         'description' => trim($item->description),
-                        'description' => trim(\App\Services\Tenant\ProductoVarios::es($item) && !empty($row['item']['description']) ? $row['item']['description'] : trim($item->description)),
+                        'description' => trim(\App\Services\Tenant\ProductoVarios::es($item) && !empty($row['item']['description']) ? $row['item']['description'] : trim($item->description))
+                            // La variante vendida va en el nombre impreso: «Polo Pima / Rojo / M».
+                            // Antes se guardaba variant_display_name pero el PDF tomaba solo el
+                            // nombre de la base de datos y no decía qué talla/color se vendió.
+                            . (!empty($row['item']['variant_display_name']) ? ' / ' . trim($row['item']['variant_display_name']) : ''),
                         'item_type_id' => $item->item_type_id,
                         'internal_id' => $item->barcode == 'VARIOUS_ITEM' ? null : $item->internal_id,
                         'item_code' => trim($item->item_code),
