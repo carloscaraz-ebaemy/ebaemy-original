@@ -333,7 +333,10 @@ class PlatformServices
                     $v = [];
                     $m[] = ['Consultas del plan', 'Shalom no respondió ahora'];
                 }
-                if (isset($v['limit'])) {
+                // En Business `limit` y `remaining` llegan null: no hay tope.
+                if (array_key_exists('currentUsage', $v) && ($v['limit'] ?? null) === null) {
+                    $m[] = ['Consultas usadas', number_format((int) $v['currentUsage']) . ' · sin límite en este plan'];
+                } elseif (isset($v['limit'])) {
                     $m[] = ['Consultas del plan', number_format((int) ($v['currentUsage'] ?? 0)) . ' usadas de ' . number_format((int) $v['limit']) . ' · quedan ' . number_format((int) ($v['remaining'] ?? 0))];
                 }
                 if (Schema::connection('system')->hasTable('shalom_guides')) {
