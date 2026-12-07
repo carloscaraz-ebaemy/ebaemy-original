@@ -80,21 +80,32 @@
                                        v-text="errors.second_name[0]"></small>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div :class="{'has-danger': errors.name}"
-                                 class="form-group">
-                                <label class="control-label">Descripción corta</label>
-                                <el-input v-model="form.name"
-                                          dusk="name"></el-input>
-                                <small class="form-text text-muted" style="font-size:11px">
-                                    Texto breve para comprobantes y listados. La descripción que ve
-                                    el comprador se edita abajo, en “Descripción del producto”.
-                                </small>
-                                <small v-if="errors.name"
-                                       class="form-control-feedback"
-                                       v-text="errors.name[0]"></small>
+                        <!-- Descripción única del producto (items.mp_notes): la ve el comprador en la
+                             tienda online y el marketplace. Antes había además «Descripción corta»
+                             (items.name) y esta vivía en la pestaña Canales; se unieron aquí (2026-12-07). -->
+                        <div class="col-md-12"
+                             style="margin-bottom:16px;padding:14px 16px;background:#fff;border:1px solid #e5e7eb;border-radius:10px">
+                            <div style="display:flex;align-items:flex-start;gap:10px">
+                                <div style="font-size:22px;line-height:1">📝</div>
+                                <div style="flex:1">
+                                    <div style="font-weight:600;font-size:14px;color:#111827">Descripción</div>
+                                    <div style="font-size:12px;color:#6b7280;margin-top:2px">
+                                        La única descripción del producto: la ve el comprador en tu tienda online
+                                        y en el marketplace.
+                                    </div>
+                                    <div style="margin-top:10px">
+                                        <descripcion-texto v-model="form.mp_notes"></descripcion-texto>
+                                    </div>
+                                    <descripcion-asistida :form="form"
+                                                          @usar="html => form.mp_notes = html"></descripcion-asistida>
+                                    <div style="font-size:11px;color:#9ca3af;margin-top:4px">
+                                        Es el MISMO campo que edita Tienda Virtual → Productos: lo que
+                                        escribas aquí se ve allá y en la ficha del producto.
+                                    </div>
+                                </div>
                             </div>
                         </div>
+
                         <div class="col-md-3">
                             <div :class="{'has-danger': errors.model}"
                                  class="form-group">
@@ -696,34 +707,6 @@
                                             </div>
                                         </div>
 
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Descripcion visible al comprador (tienda online + marketplace).
-                             Antes vivia dentro del panel de marketplace, asi que quien solo
-                             usaba su tienda virtual no tenia donde escribirla. -->
-                        <div class="col-md-12"
-                             style="margin-bottom:16px;padding:14px 16px;background:#fff;border:1px solid #e5e7eb;border-radius:10px">
-                            <div style="display:flex;align-items:flex-start;gap:10px">
-                                <div style="font-size:22px;line-height:1">📝</div>
-                                <div style="flex:1">
-                                    <div style="font-weight:600;font-size:14px;color:#111827">Descripción del producto</div>
-                                    <div style="font-size:12px;color:#6b7280;margin-top:2px">
-                                        Es el texto que el comprador lee en la ficha del producto, tanto en tu
-                                        tienda online como en el marketplace. Puedes usar varias líneas.
-                                    </div>
-                                    <div style="margin-top:10px">
-                                        <vue-ckeditor v-model="form.mp_notes"
-                                                      :editors="editors"
-                                                      type="classic"></vue-ckeditor>
-                                    </div>
-                                    <descripcion-asistida :form="form"
-                                                          @usar="html => form.mp_notes = html"></descripcion-asistida>
-                                    <div style="font-size:11px;color:#9ca3af;margin-top:4px">
-                                        Es el MISMO campo que edita Tienda Virtual → Productos: lo que
-                                        escribas aquí se ve allá y en la ficha del producto.
                                     </div>
                                 </div>
                             </div>
@@ -1617,6 +1600,7 @@ import VueCkeditor from 'vue-ckeditor5';
 import { imageCompressor } from '../../../mixins/imageCompressor';
 import QuitarFondo from './partials/QuitarFondo.vue';
 import DescripcionAsistida from './partials/DescripcionAsistida.vue';
+import DescripcionTexto, { htmlATexto } from './partials/DescripcionTexto.vue';
 import ProductVideoSection from '../items_ecommerce/partials/ProductVideoSection.vue';
 
 
@@ -1634,6 +1618,7 @@ export default {
     components: {
         QuitarFondo,
         DescripcionAsistida,
+        DescripcionTexto,
         LotsForm,
         ExtraInfo,
         VariantsTab,
@@ -2620,6 +2605,11 @@ this.activeName =  'first'
         async submit() {
             if (this.uploadingImage) {
                 return this.$message.warning('Espera a que termine de subir la imagen.')
+            }
+            // Un solo campo de descripción: items.name (la vieja «Descripción corta»,
+            // que aún leen listados y la tienda como respaldo) copia su texto.
+            if ((this.form.mp_notes || '').trim() !== '') {
+                this.form.name = htmlATexto(this.form.mp_notes).replace(/\s+/g, ' ').trim().slice(0, 250)
             }
 
             const stock = parseInt(this.form.stock);

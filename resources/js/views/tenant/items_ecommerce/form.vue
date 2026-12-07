@@ -494,10 +494,7 @@
                                         <span v-if="form.mp_notes" class="ie-collapse__badge">✓ con texto</span>
                                     </summary>
                                     <div :class="{'has-danger': errors.mp_notes}" class="form-group mt-2">
-                                        <vue-ckeditor
-                                            v-model="form.mp_notes"
-                                            :editors="editors"
-                                            type="classic"></vue-ckeditor>
+                                        <descripcion-texto v-model="form.mp_notes"></descripcion-texto>
                                         <descripcion-asistida :form="form"
                                                               @usar="html => form.mp_notes = html"></descripcion-asistida>
                                         <small v-if="errors.mp_notes"
@@ -2115,6 +2112,7 @@ import VueCkeditor from 'vue-ckeditor5';
 import { imageCompressor } from '../../../mixins/imageCompressor';
 import QuitarFondo from '../items/partials/QuitarFondo.vue';
 import DescripcionAsistida from '../items/partials/DescripcionAsistida.vue';
+import DescripcionTexto from '../items/partials/DescripcionTexto.vue';
 import ProductVideoSection from './partials/ProductVideoSection.vue';
 
 export default {
@@ -2122,6 +2120,7 @@ export default {
     props: ['showDialog', 'recordId', 'external', 'fromRestaurant'],
     components: {
         DescripcionAsistida,
+        DescripcionTexto,
         QuitarFondo,
         ProductVideoSection,
         FormImages,
