@@ -663,6 +663,9 @@ if ($hostname) {
             // Estado y envío de comprobantes: los usa el botón «Enviar» de
             // nota de venta / boleta / factura, que ve cualquiera que emite.
             Route::get('whatsapp/conexion', 'Tenant\WhatsAppConnectionController@estado');
+            // Celular del responsable (ventana obligatoria del panel)
+            Route::post('cuenta/celular-responsable', 'Tenant\OwnerPhoneController@store')
+                ->middleware('throttle:10,1')->name('tenant.owner_phone.store');
             Route::post('whatsapp/conexion/documento', 'Tenant\WhatsAppConnectionController@enviarDocumento');
             Route::middleware('permission:whatsapp.send_test')->group(function () {
                 Route::post('whatsapp/settings/test', 'Tenant\WhatsAppSettingsController@test');
@@ -2443,6 +2446,7 @@ if ($hostname) {
             Route::get('information', 'System\ConfigurationController@InfoIndex')->name('system.information');
             Route::get('status/servidor', 'System\StatusController@server')->name('system.status.server');
             Route::get('status/tiendas', 'System\StatusController@stores')->name('system.status.stores');
+            Route::get('status/avisos-tiendas', 'System\StatusController@storeAlerts')->name('system.status.store_alerts');
             // Videos promocionales: extra de pago por tienda + bandeja de aprobación.
             Route::get('promo-videos', 'System\PromoVideoController@index')->name('system.promo_videos');
             Route::post('promo-videos/defaults', 'System\PromoVideoController@saveDefaults')->name('system.promo_videos.defaults');

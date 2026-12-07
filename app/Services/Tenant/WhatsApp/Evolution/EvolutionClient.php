@@ -44,6 +44,14 @@ class EvolutionClient
         }
     }
 
+    /** Para consultas de fondo (salud de tiendas): no esperar 30 s si Evolution no responde. */
+    public function withTimeout(int $seconds): self
+    {
+        $this->timeout = max(1, $seconds);
+
+        return $this;
+    }
+
     /** ¿Hay credenciales en el servidor? Sin ellas la conexión no se ofrece. */
     public static function available(): bool
     {

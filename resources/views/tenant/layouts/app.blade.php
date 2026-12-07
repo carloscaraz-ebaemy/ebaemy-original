@@ -429,6 +429,10 @@
     </script>
     @endif
 
+    @auth
+        @include('tenant.layouts.partials.owner_phone_modal')
+    @endauth
+
     <script>
     // PWA del vendedor — registrar service worker del panel (scope /).
     // sw-seller.js ignora /ecommerce y /marketplace para no pisar la tienda.

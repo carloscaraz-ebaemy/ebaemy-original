@@ -280,6 +280,18 @@ class Kernel extends ConsoleKernel
                  ->appendOutputTo(storage_path('logs/domain_verification.log'));
 
         // Recordar pedidos pendientes cada minuto via WhatsApp
+        // Avisos a las tiendas por WhatsApp (StoreAlertService): resumen a las
+        // 9 y lo urgente cada hora en horario de atención.
+        $schedule->command('stores:alerts')
+                 ->dailyAt('09:00')
+                 ->withoutOverlapping()
+                 ->appendOutputTo(storage_path('logs/store_alerts.log'));
+        $schedule->command('stores:alerts --urgent')
+                 ->hourlyAt(20)
+                 ->between('8:00', '21:00')
+                 ->withoutOverlapping()
+                 ->appendOutputTo(storage_path('logs/store_alerts.log'));
+
         $schedule->command('orders:remind-pending')
                  ->everyMinute()
                  ->withoutOverlapping()

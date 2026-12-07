@@ -161,6 +161,12 @@ class StoreHealth
             'pago_medios'      => [],
             'whatsapp'         => null,   // null = sin columna/instancia, 'open', 'connecting', 'disconnected'
             'whatsapp_phone'   => null,
+            'whatsapp_instance'=> null,
+            'cpe_produccion'   => false,
+            'cpe_rechazados'   => 0,    // rechazados por SUNAT en los últimos 7 días
+            'cpe_sin_enviar'   => 0,    // registrados hace 2+ días y aún sin enviar
+            'cpe_sin_enviar_dias' => null,
+            'cert_dias'        => null, // días para que venza el certificado digital (negativo = vencido)
             'sin_atender'      => 0,
             'sin_atender_dias' => null,
             'error'            => null,
@@ -202,10 +208,25 @@ class StoreHealth
                 if ($cfg && $cfg->qr_api_instance) {
                     $facts['whatsapp'] = $cfg->qr_api_connection_state ?: 'connecting';
                     $facts['whatsapp_phone'] = $cfg->qr_api_connected_phone;
+                    $facts['whatsapp_instance'] = $cfg->qr_api_instance;
+                    // El valor guardado solo se refresca cuando alguien abre la
+                    // pantalla de WhatsApp de la tienda: se consulta en vivo para
+                    // no dar por desconectado un WhatsApp que sí envía (o al revés).
+                    $vivo = $this->liveWhatsAppState($cfg->qr_api_instance);
+                    if ($vivo !== null && $vivo !== $facts['whatsapp']) {
+                        $facts['whatsapp'] = $vivo;
+                        try {
+                            $db->table('configurations')->update(['qr_api_connection_state' => $vivo]);
+                        } catch (\Throwable $e) {
+                            // solo informativo
+                        }
+                    }
                 } else {
                     $facts['whatsapp'] = 'disconnected';
                 }
             }
+
+            $this->cpeFacts($facts, $s, $db);
 
             if ($s->hasTable('orders') && $s->hasTable('sales_channels')) {
                 $canal = $db->table('sales_channels')->where('code', 'MKP01')->value('id');
@@ -225,43 +246,161 @@ class StoreHealth
         return $facts;
     }
 
-    /** @return array<int, array{nivel:string, texto:string}> */
+    /**
+     * Facturación electrónica: solo cuenta si la empresa emite en producción
+     * (soap_type_id 02). En demo los rechazos y pendientes no son reales.
+     */
+    private function cpeFacts(array &$facts, $s, $db): void
+    {
+        if (!$s->hasTable('companies')) {
+            return;
+        }
+        $co = $db->table('companies')->first(['soap_type_id', 'certificate']);
+        if (!$co || (string) $co->soap_type_id !== '02') {
+            return;
+        }
+        $facts['cpe_produccion'] = true;
+
+        if ($s->hasTable('documents')) {
+            $facts['cpe_rechazados'] = (int) $db->table('documents')
+                ->where('state_type_id', '09')
+                ->where('date_of_issue', '>=', now()->subDays(7)->toDateString())
+                ->count();
+            $q = $db->table('documents')->where('state_type_id', '01')
+                ->where('date_of_issue', '<=', now()->subDays(2)->toDateString())
+                ->where('date_of_issue', '>=', now()->subDays(60)->toDateString());
+            $facts['cpe_sin_enviar'] = (int) $q->count();
+            $viejo = (clone $q)->min('date_of_issue');
+            $facts['cpe_sin_enviar_dias'] = $viejo ? now()->startOfDay()->diffInDays($viejo) : null;
+        }
+
+        $facts['cert_dias'] = self::certificateDaysLeft($co->certificate ?? null);
+    }
+
+    /** Estado real de la instancia en Evolution; null si no se pudo consultar. */
+    private function liveWhatsAppState(string $instance): ?string
+    {
+        try {
+            if (!\App\Services\Tenant\WhatsApp\Evolution\EvolutionClient::available()) {
+                return null;
+            }
+            $r = (new \App\Services\Tenant\WhatsApp\Evolution\EvolutionClient())->withTimeout(4)->state($instance);
+            if (!$r) {
+                return null;
+            }
+            if (\App\Services\Tenant\WhatsApp\Evolution\EvolutionClient::isConnected($r)) {
+                return 'open';
+            }
+            $st = data_get($r, 'instance.state') ?: data_get($r, 'state');
+
+            return is_string($st) && $st !== '' ? $st : 'close';
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** Días que le quedan al certificado digital (.pem en storage/app/certificates). */
+    public static function certificateDaysLeft(?string $file): ?int
+    {
+        if (!$file) {
+            return null;
+        }
+        $path = storage_path('app' . DIRECTORY_SEPARATOR . 'certificates' . DIRECTORY_SEPARATOR . basename($file));
+        if (!is_file($path)) {
+            return null;
+        }
+        try {
+            $info = @openssl_x509_parse((string) file_get_contents($path));
+            $ts = (int) ($info['validTo_time_t'] ?? 0);
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return $ts ? (int) floor(($ts - time()) / 86400) : null;
+    }
+
+    /**
+     * Cada aviso lleva:
+     *   code    identificador estable (registro y deduplicación en store_alerts)
+     *   metric  número que, si sube, cuenta como «empeoró» y se vuelve a avisar
+     *   notify  si se le manda a la tienda (false = lo atiende otro proceso o es nuestro)
+     *   urgent  se avisa en el momento, no en el resumen de las 9
+     *   donde   dónde lo arregla la tienda (texto + ruta del panel)
+     *
+     * @return array<int, array{nivel:string, texto:string}>
+     */
     private function avisos(array $r): array
     {
         $a = [];
         $t = $r['tienda'];
         $publica = $r['listings']['activos'] > 0;
+        $add = function (string $code, string $nivel, string $texto, int $metric = 1, bool $notify = false, bool $urgent = false, ?string $donde = null, ?string $ruta = null) use (&$a) {
+            $a[] = compact('code', 'nivel', 'texto', 'metric', 'notify', 'urgent', 'donde', 'ruta');
+        };
 
         if ($t['error']) {
-            $a[] = ['nivel' => 'bad', 'texto' => 'No se pudo leer su base: ' . $t['error']];
+            $add('db_error', 'bad', 'No se pudo leer su base: ' . $t['error']);
 
             return $a;
         }
+
+        // ── Facturación electrónica (se avisa a la tienda) ──
+        if ($t['cpe_rechazados'] > 0) {
+            $add('cpe_rechazado', 'bad', $t['cpe_rechazados'] . ' comprobante(s) rechazado(s) por SUNAT en los últimos 7 días',
+                $t['cpe_rechazados'], true, true, '«Ventas» → «Boleta/factura»: revisa el motivo del rechazo y vuelve a emitirlo', '/documents');
+        }
+        if ($t['cpe_sin_enviar'] > 0) {
+            $add('cpe_sin_enviar', 'bad', $t['cpe_sin_enviar'] . ' comprobante(s) sin enviar a SUNAT desde hace ' . $t['cpe_sin_enviar_dias'] . ' días (el plazo legal es de 3 días)',
+                $t['cpe_sin_enviar'], true, false, '«Ventas» → «Boleta/factura»: filtra por estado «Registrado» y pulsa «Reenviar»', '/documents');
+        }
+        if ($t['cert_dias'] !== null && $t['cert_dias'] <= 30) {
+            $vencido = $t['cert_dias'] < 0;
+            // metric sube por tramos (30 → 15 → 7 → vencido) para volver a avisar al acercarse.
+            $tramo = $vencido ? 4 : ($t['cert_dias'] <= 7 ? 3 : ($t['cert_dias'] <= 15 ? 2 : 1));
+            $add('cert_vence', $tramo >= 3 ? 'bad' : 'warn',
+                $vencido ? 'Tu certificado digital venció: ya no puedes emitir boletas ni facturas'
+                    : 'Tu certificado digital vence en ' . $t['cert_dias'] . ' día(s): sin él no podrás emitir boletas ni facturas',
+                $tramo, true, $tramo >= 3, 'Renueva el certificado con tu proveedor y súbelo en la pantalla «Empresa» de tu panel', '/companies/create');
+        }
+
+        // ── WhatsApp de la tienda ──
+        if ($t['whatsapp_instance'] && $t['whatsapp'] !== 'open') {
+            $add('whatsapp_desvinculado', 'bad', 'El WhatsApp de tu tienda se desconectó: tus clientes dejaron de recibir avisos y comprobantes',
+                1, true, true, '«Tienda Virtual» → «WhatsApp» → «Configuración» y pulsa «Conectar con QR»', '/whatsapp/settings');
+        } elseif ($t['whatsapp'] !== null && $t['whatsapp'] !== 'open') {
+            // A toda tienda activa, publique o no: se le recuerda cada día (StoreAlertService::REMIND_DAYS).
+            $add('whatsapp_no_conectado', 'warn', 'Tu tienda todavía no tiene su WhatsApp conectado por QR',
+                1, true, false, '«Tienda Virtual» → «WhatsApp» → «Configuración» y pulsa «Conectar con QR»', '/whatsapp/settings');
+        }
+
+        // ── Catálogo y cobro ──
+        if ($publica && $t['envio'] && !$t['pago']) {
+            $add('pago_sin_datos', 'warn', 'No indicaste cómo te pagan (Yape, Plin, cuenta): el comprador del marketplace no sabe cómo pagarte',
+                1, true, false, '«Tienda Virtual» → «Productos» → ventana «Envíos», sección «¿Cómo te pagan?»', '/items_ecommerce?envios=1');
+        }
+        if ($publica && $r['listings']['con_stock'] === 0) {
+            $add('todo_agotado', 'warn', 'Todo lo que publicas en ebaemy.com está agotado: nadie puede comprarte',
+                1, true, false, '«Tienda Virtual» → «Productos»: actualiza el stock', '/items_ecommerce');
+        }
+
+        // ── Solo para el SuperAdmin: ya los avisa otro proceso o son nuestros ──
         if ($r['pedidos']['fallidos'] > 0) {
-            $a[] = ['nivel' => 'bad', 'texto' => $r['pedidos']['fallidos'] . ' subpedido(s) del marketplace no llegaron a la tienda'];
+            $add('mkp_fallidos', 'bad', $r['pedidos']['fallidos'] . ' subpedido(s) del marketplace no llegaron a la tienda', $r['pedidos']['fallidos']);
         }
         if ($t['sin_atender'] > 0 && ($t['sin_atender_dias'] ?? 0) >= self::UNATTENDED_WARN_DAYS) {
-            $a[] = ['nivel' => 'bad', 'texto' => $t['sin_atender'] . ' pedido(s) del marketplace sin atender desde hace ' . $t['sin_atender_dias'] . ' días'];
+            $add('mkp_sin_atender', 'bad', $t['sin_atender'] . ' pedido(s) del marketplace sin atender desde hace ' . $t['sin_atender_dias'] . ' días', $t['sin_atender']);
         } elseif ($t['sin_atender'] > 0) {
-            $a[] = ['nivel' => 'warn', 'texto' => $t['sin_atender'] . ' pedido(s) del marketplace por confirmar'];
+            $add('mkp_sin_atender', 'warn', $t['sin_atender'] . ' pedido(s) del marketplace por confirmar', $t['sin_atender']);
         }
         if ($publica && !$t['envio']) {
-            $a[] = ['nivel' => 'warn', 'texto' => 'Publica sin política de envío confirmada'];
-        }
-        if ($publica && !$t['pago']) {
-            $a[] = ['nivel' => 'warn', 'texto' => 'No indicó cómo le pagan (Yape, Plin, cuenta)'];
+            // marketplace:enforce-shipping ya le escribe con plazo de gracia.
+            $add('envio_sin_politica', 'warn', 'Publica sin política de envío confirmada');
         }
         if ($publica && $r['listings']['ultimo_sync']) {
             $horas = now()->diffInHours($r['listings']['ultimo_sync']);
             if ($horas >= self::SYNC_WARN_HOURS) {
-                $a[] = ['nivel' => 'warn', 'texto' => 'Sin sincronizar desde hace ' . ($horas >= 48 ? intdiv($horas, 24) . ' días' : $horas . ' h')];
+                $add('sync_atrasado', 'warn', 'Sin sincronizar desde hace ' . ($horas >= 48 ? intdiv($horas, 24) . ' días' : $horas . ' h'));
             }
-        }
-        if ($publica && $r['listings']['con_stock'] === 0) {
-            $a[] = ['nivel' => 'warn', 'texto' => 'Todo lo publicado está agotado'];
-        }
-        if ($publica && $t['whatsapp'] !== 'open') {
-            $a[] = ['nivel' => 'warn', 'texto' => 'WhatsApp de la tienda no conectado'];
         }
 
         return $a;

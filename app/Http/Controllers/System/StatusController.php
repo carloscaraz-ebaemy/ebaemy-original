@@ -260,6 +260,46 @@ class StatusController extends Controller
         return view('system.status.stores', ['s' => $health->snapshot()]);
     }
 
+    /**
+     * Avisos a tiendas (2026-12-07): registro de lo que se detectó, a quién se
+     * le avisó por WhatsApp y si lo resolvió. ?previa=1 simula el próximo
+     * resumen sin enviar nada. Ver App\Services\System\StoreAlertService.
+     */
+    public function storeAlerts(Request $request, \App\Services\Marketplace\StoreContactResolver $contacts)
+    {
+        $estado = $request->get('estado') === 'resueltos' ? 'resueltos' : 'abiertos';
+        $q = \App\Models\System\StoreAlert::query();
+        $estado === 'resueltos'
+            ? $q->whereNotNull('resolved_at')->where('resolved_at', '>=', now()->subDays(30))->orderByDesc('resolved_at')
+            : $q->whereNull('resolved_at')->orderByRaw("level = 'bad' desc")->orderByDesc('notify')->orderBy('fqdn');
+        $alerts = $q->limit(300)->get();
+
+        $sinCelular = \App\Models\System\Client::with('hostname.website')->get()
+            ->filter(fn ($c) => $c->hostname && !$c->locked && !$c->locked_tenant)
+            ->filter(function ($c) use ($contacts) {
+                try {
+                    return empty($contacts->resolve($c)['phone']);
+                } catch (\Throwable $e) {
+                    return true;
+                }
+            })
+            ->map(fn ($c) => ['nombre' => $c->name, 'fqdn' => $c->hostname->fqdn])
+            ->values();
+
+        $resumen = [
+            'abiertos'  => \App\Models\System\StoreAlert::whereNull('resolved_at')->count(),
+            'avisables' => \App\Models\System\StoreAlert::whereNull('resolved_at')->where('notify', true)->count(),
+            'enviados7' => \App\Models\System\SystemWhatsAppLog::where('source', 'like', 'store_alerts%')->where('status', 'sent')->where('created_at', '>=', now()->subDays(7))->count(),
+            'resueltos30' => \App\Models\System\StoreAlert::whereNotNull('resolved_at')->where('resolved_at', '>=', now()->subDays(30))->count(),
+        ];
+
+        $previa = $request->boolean('previa')
+            ? app(\App\Services\System\StoreAlertService::class)->run('digest', true)['mensajes']
+            : null;
+
+        return view('system.status.store_alerts', compact('alerts', 'estado', 'sinCelular', 'resumen', 'previa'));
+    }
+
     //para graficas
     public function history()
     {
