@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\System\Client;
 use App\Models\System\Configuration as SystemConfiguration;
 use App\Models\System\SystemWhatsAppLog;
+use App\Services\Marketplace\StoreContactResolver;
 use App\Services\System\WhatsAppSystemService;
 use App\Services\Tenant\WhatsApp\Evolution\EvolutionClient;
 use Hyn\Tenancy\Models\Hostname;
@@ -298,19 +299,30 @@ class WhatsAppSystemController extends Controller
     /**
      * Listar tenants disponibles para el dropdown del form "Notificar tenant".
      */
-    public function tenants(): JsonResponse
+    public function tenants(StoreContactResolver $contacts): JsonResponse
     {
+        // El teléfono sale de clients.phone_ws o, si falta, del contacto que la
+        // tienda puso en su ecommerce. Antes se usaba clients.number, que es el
+        // RUC/DNI: el mensaje iba a un número que no existe.
         $tenants = Hostname::with('website')
             ->whereHas('website')
             ->orderBy('fqdn')
-            ->get(['id', 'fqdn'])
-            ->map(function ($h) {
+            ->get(['id', 'fqdn', 'website_id'])
+            ->map(function ($h) use ($contacts) {
                 $client = Client::where('hostname_id', $h->id)->first();
+                $phone = null;
+                if ($client) {
+                    try {
+                        $phone = $contacts->resolve($client)['phone'];
+                    } catch (\Throwable $e) {
+                        $phone = null;
+                    }
+                }
                 return [
                     'id'           => $h->id,
                     'fqdn'         => $h->fqdn,
                     'client_name'  => $client?->name,
-                    'client_phone' => $client?->number,
+                    'client_phone' => $phone,
                 ];
             });
 

@@ -193,7 +193,7 @@
           <select class="form-select" v-model="notifyForm.hostname_id" @change="onTenantSelect">
             <option :value="null">— Selecciona un tenant —</option>
             <option v-for="t in tenants" :key="t.id" :value="t.id">
-              {{ t.fqdn }} <span v-if="t.client_name">({{ t.client_name }})</span>
+              {{ t.fqdn }}{{ t.client_name ? ' (' + t.client_name + ')' : '' }}{{ t.client_phone ? '' : ' · sin WhatsApp' }}
             </option>
           </select>
         </div>
@@ -201,7 +201,7 @@
         <div class="mb-3">
           <label class="form-label fw-bold">Teléfono destino</label>
           <input type="text" class="form-control" v-model="notifyForm.phone" placeholder="51999999999" />
-          <small class="text-muted">Auto-rellena con el del cliente si seleccionas tenant.</small>
+          <small class="text-muted">Se rellena con el WhatsApp de la tienda. Si queda vacío, la tienda no tiene uno registrado.</small>
         </div>
 
         <div class="mb-3">
@@ -444,9 +444,7 @@ export default {
     },
     onTenantSelect() {
       const t = this.tenants.find((x) => x.id === this.notifyForm.hostname_id);
-      if (t && t.client_phone) {
-        this.notifyForm.phone = t.client_phone;
-      }
+      this.notifyForm.phone = (t && t.client_phone) || '';
     },
     formatDate(iso) {
       if (!iso) return '—';
