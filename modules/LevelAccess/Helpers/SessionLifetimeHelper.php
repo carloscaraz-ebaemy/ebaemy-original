@@ -35,9 +35,19 @@ class SessionLifetimeHelper
 
             self::sessionLifetimeToMinutes($session_lifetime);
 
+            // «Recordarme en este equipo» no puede durar mas que la sesion
+            // configurada por la tienda: sin este tope Laravel deja la cookie
+            // de recordatorio 400 dias y el usuario entra sin contraseña
+            // aunque la tienda haya puesto 2 h.
             config([
-                'session.lifetime' => $session_lifetime
+                'session.lifetime' => $session_lifetime,
+                'auth.guards.web.remember' => max(60, (int) round($session_lifetime)),
             ]);
+
+            // Si algun provider ya resolvio el guard, el config no le llega.
+            if (app()->resolved('auth') && app('auth')->hasResolvedGuards()) {
+                app('auth')->guard('web')->setRememberDuration(max(60, (int) round($session_lifetime)));
+            }
         } catch (\Throwable $e) {
             // Evitar romper el arranque si la conexión tenant aún no está configurada
             // Opcional: \Log::debug('SessionLifetimeHelper skip: '.$e->getMessage());

@@ -39,6 +39,10 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // Minutos que dura «Recordarme». Por defecto Laravel usa 400 dias.
+            // En cada tienda lo reemplaza su «Duracion de la sesion»
+            // (SessionLifetimeHelper); este valor queda solo de respaldo.
+            'remember' => (int) env('AUTH_REMEMBER_MINUTES', 720),
         ],
 
         'api' => [
@@ -49,6 +53,7 @@ return [
         'admin' => [
             'driver' => 'session',
             'provider' => 'admins',
+            'remember' => (int) env('AUTH_REMEMBER_MINUTES', 720),
         ],
 
         'system_api' => [
