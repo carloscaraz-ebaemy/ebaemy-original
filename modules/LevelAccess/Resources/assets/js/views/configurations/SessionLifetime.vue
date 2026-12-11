@@ -2,9 +2,10 @@
     <div class="row" v-if="form.is_tenant_session_lifetime_enabled">
         <div class="col-md-4 mt-4">
             <label class="control-label">
-                Duración de la sesión 
+                Duración de la sesión
+                <span v-if="showNewBadge" class="sl-new-pill">Nuevo</span>
                 <el-tooltip class="item"
-                    content="Cerrar sesión del usuario por inactividad (1 - 24 horas)"
+                    content="Horas sin uso tras las que el sistema pide la contraseña otra vez. También limita «Recordarme en este equipo» (1 a 24 h)."
                     effect="dark"
                     placement="top-start">
                     <i class="fa fa-info-circle"></i>
@@ -27,6 +28,8 @@
 </template>
 
 <script>
+// Desde 2026-12-11 este tiempo también limita «Recordarme en este equipo».
+const NOVEDAD_SESION_HASTA = new Date('2027-01-22T23:59:59');
 
 
 export default {
@@ -38,7 +41,8 @@ export default {
                 session_lifetime: 0,
                 is_tenant_session_lifetime_enabled: false
             },
-            resource: 'configurations-session-lifetime'
+            resource: 'configurations-session-lifetime',
+            showNewBadge: new Date() <= NOVEDAD_SESION_HASTA
         }
     },
     created() 
@@ -90,3 +94,19 @@ export default {
     }
 }
 </script>
+
+<style scoped>
+.sl-new-pill {
+    display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: .05em;
+    text-transform: uppercase; color: #fff; background: #6366f1; border-radius: 4px;
+    padding: 1px 5px; margin-left: 4px; vertical-align: 1px;
+    animation: sl-pulse 2s ease-in-out infinite;
+}
+@keyframes sl-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, .5); }
+    50% { box-shadow: 0 0 0 4px rgba(99, 102, 241, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sl-new-pill { animation: none; }
+}
+</style>

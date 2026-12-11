@@ -74,6 +74,11 @@
          (solo admin, con productos de su tienda sin publicar). -->
     <marketplace-invite></marketplace-invite>
 
+    <!-- Sesión (2026-12): «Recordarme» ya no deja dentro por meses; un globo
+         sobre el menú de usuario, una vez por usuario. En móvil, donde el menú
+         va oculto, se apoya en el título del panel. -->
+    <feature-tour tour-key="sesion-segura-2026-12" :steps="tourSesionSteps"></feature-tour>
+
     <!-- ═══════════════════════════════════════════════════════
          KPIs
     ════════════════════════════════════════════════════════ -->
@@ -851,6 +856,7 @@
 import Chart from 'chart.js';
 import moment from 'moment';
 import MarketplaceInvite from '../../../../../../resources/js/components/MarketplaceInvite.vue';
+import FeatureTour from '../../../../../../resources/js/components/FeatureTour.vue';
 
 function debounce(fn, ms) {
   let t;
@@ -868,14 +874,20 @@ const PAY_COLORS = [
 export default {
   name: 'DashV2',
 
-  components: { MarketplaceInvite },
+  components: { MarketplaceInvite, FeatureTour },
 
   props: {
     establishments: { type: Array, default: () => [] },
   },
 
   data() {
+    const h = String(+(window.ebSessionHours || 2)).replace('.', ',');
     return {
+      tourSesionSteps: [{
+        target: '#userbox .user-profile-content, .dv2-title',
+        title: 'Tu sesión ahora es más segura',
+        body: `Tras ${h} h sin usar el sistema te pediremos tu contraseña otra vez, aunque marques Recordarme. Puedes cambiar ese tiempo en Configuración › Usuario.`,
+      }],
       chartMode: 'daily',
       periodView: 'months',
       _chart:  null,

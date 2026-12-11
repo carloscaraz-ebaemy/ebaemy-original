@@ -51,6 +51,8 @@
                 <div class="checkbox-custom checkbox-default">
                     <input name="remember" id="RememberMe" type="checkbox" {{ old('remember', '1') ? 'checked' : '' }}>
                     <label class="m-0" for="RememberMe">Recordarme en este equipo</label>
+                    @php($sessionHours = rtrim(rtrim(number_format(config('session.lifetime') / 60, 2, ',', ''), '0'), ','))
+                    <small class="d-block text-muted">Te mantiene dentro hasta {{ $sessionHours }} h sin pedir tu contraseña.</small>
                 </div>
                 <a class="forgot-password-modern d-none" href="{{ url('password/reset') }}" tabindex="5">¿Olvidaste tu contraseña?</a>
             </div>

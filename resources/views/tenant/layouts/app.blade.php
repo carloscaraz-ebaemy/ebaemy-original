@@ -93,6 +93,8 @@
     <script>
         window.vc_visual = window.vc_visual || {};
         window.vc_visual.sidebar_theme = @json($visual->sidebar_theme);
+        // Horas de sesión de la tienda (Configuración › Usuario), para los textos de ayuda.
+        window.ebSessionHours = @json(round(config('session.lifetime') / 60, 2));
     </script>
 
     @vite(['resources/js/app.js'])
